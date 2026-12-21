@@ -30,7 +30,7 @@
         <p class="text-sm text-slate-500 mt-1">跨裝置雲端同步</p>
       </div>
       <div id="config-warning" class="hidden mb-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-        尚未設定 Supabase 金鑰，請編輯 <code>index.html</code> 填入 Project URL 與 Anon Key。
+        尚未設定 Supabase 金鑰，請編輯 <code>index.html</code> 填入 Project URL 與 Anon / Publishable Key。
       </div>
       <form id="login-form" class="space-y-4">
         <div>
@@ -79,7 +79,7 @@
       </div>
     </header>
 
-    <!-- 到期提醒橫幅（3天內到期或逾期未歸還） -->
+    <!-- 到期提醒橫幅（逾期 / 3天內到期 / 待歸還） -->
     <div id="alert-banner" class="hidden bg-amber-50 border-b border-amber-200">
       <div class="max-w-7xl mx-auto px-4 py-2.5 flex items-start gap-2 text-sm text-amber-900">
         <span class="shrink-0 mt-0.5">⏰</span>
@@ -101,13 +101,17 @@
               <button onclick="changeMonth(1)" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100">▶</button>
               <button onclick="goToday()" class="ml-1 text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">今天</button>
             </div>
-            <div class="flex flex-wrap gap-1.5 text-xs" id="calendar-filters">
+            <div class="flex flex-wrap items-center gap-1.5 text-xs" id="calendar-filters">
               <button onclick="setCalendarFilter('all')" data-filter="all" class="filter-pill px-2.5 py-1 rounded-full border">全部</button>
               <button onclick="setCalendarFilter('negotiate')" data-filter="negotiate" class="filter-pill px-2.5 py-1 rounded-full border">💬 洽談</button>
               <button onclick="setCalendarFilter('receive')" data-filter="receive" class="filter-pill px-2.5 py-1 rounded-full border">📦 收貨</button>
               <button onclick="setCalendarFilter('draft')" data-filter="draft" class="filter-pill px-2.5 py-1 rounded-full border">✍️ 初稿</button>
               <button onclick="setCalendarFilter('publish')" data-filter="publish" class="filter-pill px-2.5 py-1 rounded-full border">🚀 上線</button>
               <button onclick="setCalendarFilter('return')" data-filter="return" class="filter-pill px-2.5 py-1 rounded-full border">↩️ 歸還</button>
+              <label class="ml-1 flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 text-slate-600 cursor-pointer select-none">
+                <input id="cal-hide-closed" type="checkbox" onchange="toggleHideClosed(this.checked)" class="rounded text-indigo-600 w-3.5 h-3.5" />
+                <span>隱藏已結案</span>
+              </label>
             </div>
           </div>
 
@@ -133,7 +137,7 @@
       <!-- 分頁 2：任務清單 -->
       <section id="tab-list" class="hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
-          <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、公司、窗口..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+          <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、公司、窗口、備註..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
           <select id="status-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
             <option value="all">全部狀態</option>
             <option value="洽談中">洽談中</option>
@@ -143,6 +147,12 @@
             <option value="已上線">已上線</option>
             <option value="已結案">已結案</option>
           </select>
+          <select id="sort-select" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+            <option value="created_desc">排序：最新建立</option>
+            <option value="nearest_date">排序：最近節點優先</option>
+            <option value="publish_desc">排序：上線日（新到舊）</option>
+            <option value="amount_desc">排序：業配金額（高到低）</option>
+          </select>
           <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
             <input id="sponsored-only" type="checkbox" onchange="renderList()" class="rounded text-indigo-600" />
             <span>僅顯示業配</span>
@@ -151,21 +161,40 @@
             <input id="unreturned-only" type="checkbox" onchange="renderList()" class="rounded text-rose-600" />
             <span>僅顯示待歸還</span>
           </label>
+          <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
+            <input id="list-hide-closed" type="checkbox" onchange="toggleHideClosed(this.checked)" class="rounded text-indigo-600" />
+            <span>隱藏已結案</span>
+          </label>
+          <button onclick="exportJSON()" type="button" class="ml-auto text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium whitespace-nowrap">
+            💾 備份 JSON
+          </button>
         </div>
         <div id="task-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </section>
 
       <!-- 分頁 3：業配財務 -->
       <section id="tab-finance" class="hidden space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
-          <div class="flex items-center gap-2">
-            <label class="text-sm font-medium text-slate-700">統計月份：</label>
-            <input id="finance-month" type="month" onchange="renderFinance()" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg" />
-            <button onclick="document.getElementById('finance-month').value=''; renderFinance();" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">顯示全部</button>
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="finance-basis" onchange="renderFinance()" class="px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium text-slate-700">
+                <option value="publish">依上線日統計</option>
+                <option value="payment">依預計入帳日統計</option>
+              </select>
+              <input id="finance-month" type="month" onchange="renderFinance()" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg" />
+              <button onclick="setFinanceThisMonth()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">本月</button>
+              <button onclick="document.getElementById('finance-month').value=''; renderFinance();" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">顯示全部</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-3.5 py-1.5 rounded-lg flex items-center gap-1">
+                <span>⬇</span><span>匯出 CSV 報表</span>
+              </button>
+              <button onclick="exportJSON()" class="border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium px-3 py-1.5 rounded-lg flex items-center gap-1">
+                <span>💾</span><span>完整備份 JSON</span>
+              </button>
+            </div>
           </div>
-          <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-3.5 py-1.5 rounded-lg flex items-center gap-1">
-            <span>⬇</span><span>匯出 CSV 報表</span>
-          </button>
+          <p id="finance-basis-note" class="text-xs text-slate-500 hidden"></p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -189,8 +218,8 @@
               <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th class="px-4 py-3">工作內容 / 公司</th>
-                  <th class="px-4 py-3">上線日</th>
-                  <th class="px-4 py-3">預計入帳日</th>
+                  <th id="th-publish" class="px-4 py-3">上線日</th>
+                  <th id="th-payment" class="px-4 py-3">預計入帳日</th>
                   <th class="px-4 py-3 text-right">金額</th>
                   <th class="px-4 py-3">請款狀態</th>
                 </tr>
@@ -216,7 +245,6 @@
     </nav>
   </div>
 
-
   <!-- ================= 任務預覽視窗 ================= -->
   <div id="preview-modal" onclick="if (event.target === this) closePreviewModal()" class="fixed inset-0 bg-black/50 z-40 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
@@ -230,13 +258,19 @@
 
       <div id="preview-body" class="p-5 overflow-y-auto space-y-4 text-sm"></div>
 
-      <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/70">
-        <button type="button" onclick="closePreviewModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm">關閉</button>
-        <button type="button" onclick="editFromPreview()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">編輯任務</button>
+      <div class="px-5 py-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="duplicateFromPreview()" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm text-slate-700 font-medium">複製為新任務</button>
+          <button type="button" id="preview-locate-btn" onclick="locateOnCalendar(currentPreviewTaskId)" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-xs sm:text-sm text-indigo-700 font-medium">在月曆中查看</button>
+        </div>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closePreviewModal()" class="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm">關閉</button>
+          <button type="button" onclick="editFromPreview()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">編輯任務</button>
+        </div>
       </div>
     </div>
   </div>
-  
+
   <!-- ================= 新增 / 編輯任務視窗 ================= -->
   <div id="task-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
@@ -365,12 +399,11 @@
 
   <script>
     // ==========================================
-    // 請將步驟一取得的 Supabase 金鑰貼在下方引號內
+    // 請將原本填好的金鑰貼回 SUPABASE_ANON_KEY 引號內
     // ==========================================
     const SUPABASE_URL = 'https://byxzkqlomjcukrhmvtkk.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_lcOJY0MoQ9Yntqw5SgkybA_2lHUkkl3';
 
-    // 註冊 PWA Service Worker
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -378,19 +411,35 @@
     const isConfigured = SUPABASE_URL.startsWith('http') && !SUPABASE_ANON_KEY.includes('貼上');
     const sb = isConfigured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
 
-    const today = new Date();
     const pad = n => String(n).padStart(2, '0');
     const formatDate = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-    const todayStr = formatDate(today);
+    const getToday = () => new Date();
+    const getTodayStr = () => formatDate(getToday());
+    const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
 
+    function loadBoolPref(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v === null ? fallback : v === '1';
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    function saveBoolPref(key, val) {
+      try { localStorage.setItem(key, val ? '1' : '0'); } catch (_) {}
+    }
+
+    const initToday = getToday();
     const state = {
       user: null,
       tasks: [],
       currentTab: 'calendar',
-      year: today.getFullYear(),
-      month: today.getMonth(), // 0-11
-      selectedDate: todayStr,
-      calendarFilter: 'all'
+      year: initToday.getFullYear(),
+      month: initToday.getMonth(),
+      selectedDate: formatDate(initToday),
+      calendarFilter: 'all',
+      hideClosed: loadBoolPref('tm_hide_closed', false)
     };
 
     const STATUS_COLORS = {
@@ -402,11 +451,130 @@
       '已結案': 'bg-zinc-200 text-zinc-600'
     };
 
-    const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const STATUS_RANK = {
+      '洽談中': 0,
+      '待收貨': 1,
+      '測試/撰稿中': 2,
+      '廠商審稿': 3,
+      '已上線': 4,
+      '已結案': 5
+    };
+
+    const EVENT_META = {
+      negotiate: { label: '洽談', fullLabel: '洽談日期', icon: '💬', badge: 'bg-purple-100 text-purple-700' },
+      receive:   { label: '收貨', fullLabel: '收到產品', icon: '📦', badge: 'bg-blue-100 text-blue-700' },
+      draft:     { label: '初稿', fullLabel: '初次交稿', icon: '✍️', badge: 'bg-amber-100 text-amber-800' },
+      publish:   { label: '上線', fullLabel: '完成 / 上線時間', icon: '🚀', badge: 'bg-emerald-100 text-emerald-700' },
+      return:    { label: '歸還', fullLabel: '產品歸還日', icon: '↩️', badge: 'bg-rose-100 text-rose-700' }
+    };
+
+    let currentPreviewTaskId = null;
+    let lastRenderedDate = getTodayStr();
+    let isAutoSyncing = false;
+    let lastSyncAt = 0;
+    let syncSeq = 0;
+
+    // ================= 通用工具（連結、複製、時間） =================
+    function linkifyText(text) {
+      const raw = String(text || '');
+      const tokenRegex = /(https?:\/\/[^\s<>"'，。；！？、（）「」『』【】]+)|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
+      let result = '';
+      let lastIndex = 0;
+      let match;
+
+      while ((match = tokenRegex.exec(raw)) !== null) {
+        result += esc(raw.slice(lastIndex, match.index));
+        if (match[1]) {
+          let url = match[1];
+          let trailing = '';
+          while (url.length > 0) {
+            const lastChar = url.slice(-1);
+            const isTrailingPunct = /[.,;:!?]/.test(lastChar);
+            const isUnbalancedParen = lastChar === ')' &&
+              (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length;
+            if (isTrailingPunct || isUnbalancedParen) {
+              trailing = lastChar + trailing;
+              url = url.slice(0, -1);
+            } else {
+              break;
+            }
+          }
+          if (/^https?:\/\//i.test(url)) {
+            const safeUrl = esc(url);
+            result += `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline break-all">${safeUrl}</a>`;
+          } else {
+            result += esc(url);
+          }
+          result += esc(trailing);
+        } else if (match[2]) {
+          const safeEmail = esc(match[2]);
+          result += `<a href="mailto:${safeEmail}" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline break-all">${safeEmail}</a>`;
+        }
+        lastIndex = match.index + match[0].length;
+      }
+
+      result += esc(raw.slice(lastIndex));
+      return result;
+    }
+
+    async function copyFromBtn(btn) {
+      const text = btn.dataset.copy || '';
+      if (!text) return;
+      let ok = false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch (_) {}
+      if (!ok) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+      }
+      if (ok) {
+        const orig = btn.textContent;
+        btn.textContent = '已複製';
+        btn.classList.add('text-emerald-600', 'border-emerald-300');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('text-emerald-600', 'border-emerald-300');
+        }, 1400);
+      }
+    }
+
+    function formatDateTime(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${formatDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function diffDays(dateStr) {
+      if (!dateStr) return null;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const now = getToday();
+      const target = new Date(y, m - 1, d);
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.round((target - todayMidnight) / 86400000);
+    }
+
+    function syncHideClosedCheckboxes() {
+      const c1 = document.getElementById('cal-hide-closed');
+      const c2 = document.getElementById('list-hide-closed');
+      if (c1) c1.checked = state.hideClosed;
+      if (c2) c2.checked = state.hideClosed;
+    }
 
     // ================= 初始化與登入 =================
     async function init() {
-      document.getElementById('finance-month').value = `${today.getFullYear()}-${pad(today.getMonth() + 1)}`;
+      setFinanceThisMonth(false);
+      syncHideClosedCheckboxes();
       if (!isConfigured) {
         document.getElementById('auth-view').classList.remove('hidden');
         document.getElementById('config-warning').classList.remove('hidden');
@@ -452,11 +620,7 @@
       if (sb) await sb.auth.signOut();
     }
 
-    // ================= 資料讀取與儲存 =================
-    let isAutoSyncing = false;
-    let lastSyncAt = 0;
-    let syncSeq = 0;
-
+    // ================= 資料讀取、同步時間與自動同步 =================
     function setSyncStatus(mode, text, titleText = '') {
       const el = document.getElementById('sync-status');
       const icon = document.getElementById('refresh-icon');
@@ -474,6 +638,14 @@
       }
       if (icon) icon.classList.toggle('animate-spin', mode === 'syncing');
       if (btn) btn.disabled = mode === 'syncing';
+    }
+
+    function markSyncedNow() {
+      lastSyncAt = Date.now();
+      const d = new Date(lastSyncAt);
+      const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const full = `上次同步：${formatDate(d)} ${hm}:${pad(d.getSeconds())}`;
+      setSyncStatus('ok', `已同步 ${hm}`, full);
     }
 
     async function loadTasks(silent = false) {
@@ -496,11 +668,7 @@
           return;
         }
         state.tasks = data || [];
-        lastSyncAt = Date.now();
-        const d = new Date(lastSyncAt);
-        const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-        const full = `上次同步：${formatDate(d)} ${hm}:${pad(d.getSeconds())}`;
-        setSyncStatus('ok', `已同步 ${hm}`, full);
+        markSyncedNow();
         renderAll();
       } catch (err) {
         if (mySeq === syncSeq) {
@@ -521,10 +689,10 @@
       loadTasks(false);
     }
 
-    // 切換分頁、切回視窗、iOS 喚醒或恢復網路時自動同步
     function triggerAutoSync() {
       if (!sb || !state.user) return;
       if (document.visibilityState === 'hidden') return;
+      if (getTodayStr() !== lastRenderedDate) renderAll();
       if (Date.now() - lastSyncAt < 3000) return;
       loadTasks(true);
     }
@@ -542,6 +710,7 @@
     });
 
     function renderAll() {
+      lastRenderedDate = getTodayStr();
       renderAlerts();
       renderCalendar();
       renderSidebar();
@@ -565,58 +734,54 @@
       });
     }
 
-    // ================= 3天內到期提醒 =================
-    function diffDays(dateStr) {
-      if (!dateStr) return null;
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const target = new Date(y, m - 1, d);
-      const now = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-      return Math.round((target - now) / 86400000);
-    }
-
+    // ================= 智慧提醒（逾期 + 依狀態過濾 + 3天內到期） =================
     function renderAlerts() {
       const alerts = [];
       state.tasks.forEach(t => {
-        if (t.status === '已結案') return;
-        const checks = [
-          { date: t.receive_date, label: '收貨' },
-          { date: t.draft_date, label: '初稿' },
-          { date: t.publish_date, label: '上線' }
-        ];
-        checks.forEach(c => {
-          const d = diffDays(c.date);
-          if (d !== null && d >= 0 && d <= 3) {
-            const when = d === 0 ? '今天' : `${d}天後`;
-            alerts.push(`<button onclick="openTaskModal('${t.id}')" class="underline hover:text-amber-700 font-medium">[${when}${c.label}] ${esc(t.title)}</button>`);
-          }
-        });
+        const rank = STATUS_RANK[t.status] ?? 0;
+        if (t.status !== '已結案') {
+          const checks = [
+            { date: t.receive_date, label: '收貨', show: rank < 2 },
+            { date: t.draft_date,   label: '初稿', show: rank < 3 },
+            { date: t.publish_date, label: '上線', show: rank < 4 }
+          ];
+          checks.forEach(c => {
+            if (!c.show || !c.date) return;
+            const d = diffDays(c.date);
+            if (d !== null && d <= 3) {
+              alerts.push({ d, label: c.label, isReturn: false, task: t });
+            }
+          });
+        }
         if (t.product_type === '借測品' && !t.is_returned && t.return_date) {
           const d = diffDays(t.return_date);
           if (d !== null && d <= 3) {
-            const when = d < 0 ? `已逾期${Math.abs(d)}天` : (d === 0 ? '今天' : `${d}天後`);
-            alerts.push(`<button onclick="openTaskModal('${t.id}')" class="underline text-rose-700 font-bold">[${when}歸還] ${esc(t.title)}</button>`);
+            alerts.push({ d, label: '歸還', isReturn: true, task: t });
           }
         }
       });
 
+      alerts.sort((a, b) => a.d - b.d);
+
       const banner = document.getElementById('alert-banner');
       if (alerts.length > 0) {
-        document.getElementById('alert-content').innerHTML = `<span class="font-bold">近期提醒：</span>` + alerts.join('');
+        const itemsHtml = alerts.map(a => {
+          const when = a.d < 0
+            ? `逾期${Math.abs(a.d)}天`
+            : (a.d === 0 ? '今天' : `${a.d}天後`);
+          const cls = (a.d < 0 || a.isReturn)
+            ? 'underline text-rose-700 font-bold hover:text-rose-800'
+            : 'underline text-amber-900 font-medium hover:text-amber-700';
+          return `<button type="button" onclick="openPreviewModal('${esc(a.task.id)}')" class="${cls} text-left">[${when}${a.label}] ${esc(a.task.title)}</button>`;
+        }).join('');
+        document.getElementById('alert-content').innerHTML = `<span class="font-bold">近期提醒：</span>` + itemsHtml;
         banner.classList.remove('hidden');
       } else {
         banner.classList.add('hidden');
       }
     }
 
-    // ================= 日曆與側邊欄 =================
-    const EVENT_META = {
-      negotiate: { label: '洽談', fullLabel: '洽談日期', icon: '💬', badge: 'bg-purple-100 text-purple-700' },
-      receive:   { label: '收貨', fullLabel: '收到產品', icon: '📦', badge: 'bg-blue-100 text-blue-700' },
-      draft:     { label: '初稿', fullLabel: '初次交稿', icon: '✍️', badge: 'bg-amber-100 text-amber-800' },
-      publish:   { label: '上線', fullLabel: '完成 / 上線時間', icon: '🚀', badge: 'bg-emerald-100 text-emerald-700' },
-      return:    { label: '歸還', fullLabel: '產品歸還日', icon: '↩️', badge: 'bg-rose-100 text-rose-700' }
-    };
-
+    // ================= 日曆事件與側邊欄 =================
     function getTaskEvent(t, type) {
       const dateMap = {
         negotiate: t.negotiate_date,
@@ -669,6 +834,7 @@
       };
 
       state.tasks.forEach(t => {
+        if (state.hideClosed && t.status === '已結案') return;
         if (state.calendarFilter === 'all') {
           pushEvent(getLatestTaskEvent(t));
         } else {
@@ -676,6 +842,15 @@
         }
       });
       return map;
+    }
+
+    function toggleHideClosed(checked) {
+      state.hideClosed = !!checked;
+      saveBoolPref('tm_hide_closed', state.hideClosed);
+      syncHideClosedCheckboxes();
+      renderCalendar();
+      renderSidebar();
+      renderList();
     }
 
     function setCalendarFilter(filter) {
@@ -692,9 +867,10 @@
     }
 
     function goToday() {
-      state.year = today.getFullYear();
-      state.month = today.getMonth();
-      state.selectedDate = todayStr;
+      const now = getToday();
+      state.year = now.getFullYear();
+      state.month = now.getMonth();
+      state.selectedDate = formatDate(now);
       renderCalendar();
       renderSidebar();
     }
@@ -705,6 +881,32 @@
       renderSidebar();
     }
 
+    function locateOnCalendar(taskId) {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      const ev = getLatestTaskEvent(t);
+      if (!ev || !ev.date) {
+        alert('這項任務尚未設定任何日期節點，無法定位到月曆。');
+        return;
+      }
+      const [y, m] = ev.date.split('-').map(Number);
+      state.year = y;
+      state.month = m - 1;
+      state.selectedDate = ev.date;
+      state.calendarFilter = 'all';
+      if (t.status === '已結案' && state.hideClosed) {
+        state.hideClosed = false;
+        saveBoolPref('tm_hide_closed', false);
+        syncHideClosedCheckboxes();
+      }
+      closePreviewModal();
+      switchTab('calendar');
+      renderCalendar();
+      renderSidebar();
+      const calEl = document.getElementById('tab-calendar');
+      if (calEl) calEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     function renderCalendar() {
       document.getElementById('calendar-title').textContent = `${state.year} 年 ${state.month + 1} 月`;
 
@@ -713,6 +915,7 @@
         btn.className = `filter-pill px-2.5 py-1 rounded-full border transition ${active ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`;
       });
 
+      const currentTodayStr = getTodayStr();
       const eventsMap = buildEventsMap();
       const firstDay = new Date(state.year, state.month, 1).getDay();
       const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
@@ -726,13 +929,17 @@
           continue;
         }
         const dateStr = `${state.year}-${pad(state.month + 1)}-${pad(dayNum)}`;
-        const isToday = dateStr === todayStr;
+        const isToday = dateStr === currentTodayStr;
         const isSelected = dateStr === state.selectedDate;
         const dayEvents = eventsMap[dateStr] || [];
 
-        const badgesHtml = dayEvents.slice(0, 3).map(ev =>
-          `<div class="text-[10px] leading-tight px-1 py-0.5 rounded truncate ${ev.badge}">${ev.label} ${esc(ev.task.title)}</div>`
-        ).join('') + (dayEvents.length > 3 ? `<div class="text-[10px] text-slate-400 px-1">+${dayEvents.length - 3} 筆</div>` : '');
+        const badgesHtml = dayEvents.slice(0, 3).map(ev => {
+          const t = ev.task;
+          const tip = `${ev.label}｜${t.title}${t.company ? `（${t.company}）` : ''}｜${ev.date}｜${t.status}`;
+          return `<div title="${esc(tip)}" class="text-[10px] leading-tight px-1 py-0.5 rounded truncate ${ev.badge}">${ev.label} ${esc(t.title)}</div>`;
+        }).join('') + (dayEvents.length > 3
+          ? `<div title="${esc(dayEvents.slice(3).map(e => `${e.label} ${e.task.title}`).join('\n'))}" class="text-[10px] text-slate-400 px-1">+${dayEvents.length - 3} 筆</div>`
+          : '');
 
         html += `
           <div onclick="selectDate('${dateStr}')" class="calendar-cell p-1 border-r border-b border-slate-200 cursor-pointer transition ${isSelected ? 'bg-indigo-50/80 ring-2 ring-inset ring-indigo-500' : 'bg-white hover:bg-slate-50'}">
@@ -743,54 +950,6 @@
           </div>`;
       }
       document.getElementById('calendar-grid').innerHTML = html;
-    }
-
-    let currentPreviewTaskId = null;
-
-    function linkifyText(text) {
-      const raw = String(text || '');
-      const urlRegex = /https?:\/\/[^\s<>"'，。；！？、（）「」『』【】]+/gi;
-      let result = '';
-      let lastIndex = 0;
-      let match;
-
-      while ((match = urlRegex.exec(raw)) !== null) {
-        result += esc(raw.slice(lastIndex, match.index));
-        let url = match[0];
-        let trailing = '';
-
-        while (url.length > 0) {
-          const lastChar = url.slice(-1);
-          const isTrailingPunct = /[.,;:!?]/.test(lastChar);
-          const isUnbalancedParen = lastChar === ')' &&
-            (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length;
-          if (isTrailingPunct || isUnbalancedParen) {
-            trailing = lastChar + trailing;
-            url = url.slice(0, -1);
-          } else {
-            break;
-          }
-        }
-
-        if (/^https?:\/\//i.test(url)) {
-          const safeUrl = esc(url);
-          result += `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${safeUrl}</a>`;
-        } else {
-          result += esc(url);
-        }
-        result += esc(trailing);
-        lastIndex = match.index + match[0].length;
-      }
-
-      result += esc(raw.slice(lastIndex));
-      return result;
-    }
-
-    function formatDateTime(isoStr) {
-      if (!isoStr) return '';
-      const d = new Date(isoStr);
-      if (Number.isNaN(d.getTime())) return '';
-      return `${formatDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
     function renderSidebar() {
@@ -806,6 +965,11 @@
 
       container.innerHTML = dayEvents.map(ev => {
         const t = ev.task;
+        const metaLine = [
+          t.company ? `🏢 ${esc(t.company)}` : '',
+          t.is_sponsored ? `💰 NT$ ${Number(t.amount || 0).toLocaleString()}` : ''
+        ].filter(Boolean).join(' · ');
+
         return `
           <div onclick="openPreviewModal('${esc(t.id)}')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 cursor-pointer transition bg-slate-50/50">
             <div class="flex items-center justify-between gap-2 mb-1">
@@ -813,19 +977,25 @@
               <span class="text-xs px-2 py-0.5 rounded ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span>
             </div>
             <h4 class="font-bold text-slate-900 text-sm">${esc(t.title)}</h4>
-            ${t.company ? `<p class="text-xs text-slate-500 mt-0.5">🏢 ${esc(t.company)} ${t.is_sponsored ? `· 💰 NT$ ${Number(t.amount || 0).toLocaleString()}` : ''}</p>` : (t.is_sponsored ? `<p class="text-xs text-slate-500 mt-0.5">💰 NT$ ${Number(t.amount || 0).toLocaleString()}</p>` : '')}
+            ${metaLine ? `<p class="text-xs text-slate-500 mt-0.5">${metaLine}</p>` : ''}
             ${t.notes ? `<p class="text-xs text-slate-600 mt-2 bg-white p-2 rounded border border-slate-100 line-clamp-2 whitespace-pre-line">${esc(t.notes)}</p>` : ''}
             <div class="mt-2 text-right text-[11px] text-indigo-600 font-medium">查看預覽 ›</div>
           </div>`;
       }).join('');
     }
 
-    function openPreviewModal(taskId) {
+    // ================= 任務預覽視窗與快速切換狀態 =================
+    function openPreviewModal(taskId, preserveScroll = false, flashMsg = '') {
       const t = state.tasks.find(x => x.id === taskId);
       if (!t) return;
+      const bodyEl = document.getElementById('preview-body');
+      const prevScroll = preserveScroll ? bodyEl.scrollTop : 0;
       currentPreviewTaskId = t.id;
 
       const latestEv = getLatestTaskEvent(t);
+      const locateBtn = document.getElementById('preview-locate-btn');
+      if (locateBtn) locateBtn.classList.toggle('hidden', !latestEv);
+
       const productBadge = t.product_type === '借測品'
         ? `<span class="text-xs px-2 py-0.5 rounded font-medium ${t.is_returned ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700'}">${t.is_returned ? '借測品（已歸還）' : '借測品（待歸還）'}</span>`
         : (t.product_type && t.product_type !== '無產品'
@@ -837,6 +1007,42 @@
         <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100 text-slate-700'}">${esc(t.status || '洽談中')}</span>
         ${productBadge}
         ${t.is_sponsored ? `<span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">💰 業配</span>` : ''}
+      `;
+
+      const statusOptions = ['洽談中', '待收貨', '測試/撰稿中', '廠商審稿', '已上線', '已結案']
+        .map(s => `<option value="${s}" ${t.status === s ? 'selected' : ''}>${s}</option>`).join('');
+      const payOptions = ['未請款', '已請款', '已入帳']
+        .map(p => `<option value="${p}" ${t.payment_status === p ? 'selected' : ''}>${p}</option>`).join('');
+
+      const quickBarHtml = `
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-600">⚡ 快速切換狀態</span>
+            <span id="preview-quick-msg" class="text-xs font-medium text-emerald-600">${esc(flashMsg)}</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <label class="flex items-center gap-1.5">
+              <span class="text-slate-500">進度</span>
+              <select class="quick-ctrl px-2 py-1 border border-slate-300 rounded-lg bg-white font-medium" onchange="quickUpdateTask('${esc(t.id)}', { status: this.value })">
+                ${statusOptions}
+              </select>
+            </label>
+            ${t.product_type === '借測品' ? `
+              <label class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white cursor-pointer select-none">
+                <input type="checkbox" class="quick-ctrl rounded text-rose-600" ${t.is_returned ? 'checked' : ''} onchange="quickUpdateTask('${esc(t.id)}', { is_returned: this.checked })" />
+                <span class="${t.is_returned ? 'text-slate-500' : 'text-rose-700 font-medium'}">已寄回/歸還</span>
+              </label>
+            ` : ''}
+            ${t.is_sponsored ? `
+              <label class="flex items-center gap-1.5">
+                <span class="text-slate-500">請款</span>
+                <select class="quick-ctrl px-2 py-1 border border-slate-300 rounded-lg bg-white font-medium" onchange="quickUpdateTask('${esc(t.id)}', { payment_status: this.value })">
+                  ${payOptions}
+                </select>
+              </label>
+            ` : ''}
+          </div>
+        </div>
       `;
 
       const milestoneRows = [
@@ -857,7 +1063,7 @@
           : '';
         return `
           <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border ${isCurrent ? 'bg-indigo-50/70 border-indigo-200' : 'bg-white border-slate-100'}">
-            <div class="flex items-center gap-1.5 min-w-0">
+            <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
               <span>${meta.icon}</span>
               <span class="font-medium text-slate-700">${meta.fullLabel}</span>
               ${currentTag}
@@ -868,11 +1074,23 @@
           </div>`;
       }).join('');
 
+      const contactRaw = String(t.contact_info || '').trim();
+      const emailMatch = contactRaw.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+      const contactBtns = contactRaw ? `
+        <div class="flex flex-wrap gap-1 mt-1.5">
+          <button type="button" data-copy="${esc(contactRaw)}" onclick="copyFromBtn(this)" class="text-[11px] px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600">複製</button>
+          ${emailMatch ? `<button type="button" data-copy="${esc(emailMatch[0])}" onclick="copyFromBtn(this)" class="text-[11px] px-2 py-0.5 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-600">複製 Email</button>` : ''}
+        </div>` : '';
+
       const extLinkRaw = String(t.external_link || '').trim();
       const extLinkHtml = extLinkRaw
-        ? (/^https?:\/\//i.test(extLinkRaw)
-          ? `<a href="${esc(extLinkRaw)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${esc(extLinkRaw)}</a>`
-          : `<span class="text-slate-700 break-all">${esc(extLinkRaw)}</span>`)
+        ? `
+          <div class="flex flex-wrap items-center gap-2">
+            ${/^https?:\/\//i.test(extLinkRaw)
+              ? `<a href="${esc(extLinkRaw)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${esc(extLinkRaw)}</a>`
+              : `<span class="text-slate-700 break-all">${esc(extLinkRaw)}</span>`}
+            <button type="button" data-copy="${esc(extLinkRaw)}" onclick="copyFromBtn(this)" class="shrink-0 text-[11px] px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600">複製</button>
+          </div>`
         : '<span class="text-slate-400">未填寫</span>';
 
       const createdText = formatDateTime(t.created_at);
@@ -896,7 +1114,9 @@
           </div>
         </div>` : '';
 
-      document.getElementById('preview-body').innerHTML = `
+      bodyEl.innerHTML = `
+        ${quickBarHtml}
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
           <div>
             <div class="text-xs text-slate-500 mb-0.5">所屬公司 / 品牌</div>
@@ -904,7 +1124,8 @@
           </div>
           <div>
             <div class="text-xs text-slate-500 mb-0.5">聯絡窗口</div>
-            <div class="text-slate-800 break-words">${t.contact_info ? linkifyText(t.contact_info) : '<span class="text-slate-400">未填寫</span>'}</div>
+            <div class="text-slate-800 break-words">${contactRaw ? linkifyText(contactRaw) : '<span class="text-slate-400">未填寫</span>'}</div>
+            ${contactBtns}
           </div>
           <div class="sm:col-span-2">
             <div class="text-xs text-slate-500 mb-0.5">雲端資料 / 文章連結</div>
@@ -929,6 +1150,49 @@
       `;
 
       document.getElementById('preview-modal').classList.remove('hidden');
+      bodyEl.scrollTop = prevScroll;
+
+      if (flashMsg) {
+        setTimeout(() => {
+          const msgEl = document.getElementById('preview-quick-msg');
+          if (msgEl && msgEl.textContent === flashMsg) msgEl.textContent = '';
+        }, 1600);
+      }
+    }
+
+    async function quickUpdateTask(taskId, patch) {
+      if (!sb || !taskId) return;
+      const msgEl = document.getElementById('preview-quick-msg');
+      if (msgEl) { msgEl.textContent = '儲存中...'; msgEl.className = 'text-xs font-medium text-indigo-500'; }
+      document.querySelectorAll('.quick-ctrl').forEach(el => { el.disabled = true; });
+      const mySeq = ++syncSeq;
+      try {
+        const { data, error } = await sb
+          .from('tasks')
+          .update(patch)
+          .eq('id', taskId)
+          .select()
+          .single();
+
+        if (mySeq !== syncSeq) return;
+        if (error) {
+          alert('更新失敗：' + error.message);
+          openPreviewModal(taskId, true);
+          return;
+        }
+        const idx = state.tasks.findIndex(x => x.id === taskId);
+        if (idx !== -1) {
+          state.tasks[idx] = data || { ...state.tasks[idx], ...patch };
+        }
+        markSyncedNow();
+        renderAll();
+        if (currentPreviewTaskId === taskId) {
+          openPreviewModal(taskId, true, '✓ 已儲存');
+        }
+      } catch (err) {
+        alert('更新失敗：' + err.message);
+        if (currentPreviewTaskId === taskId) openPreviewModal(taskId, true);
+      }
     }
 
     function closePreviewModal() {
@@ -942,8 +1206,18 @@
       if (id) openTaskModal(id);
     }
 
+    function duplicateFromPreview() {
+      const t = state.tasks.find(x => x.id === currentPreviewTaskId);
+      if (!t) return;
+      closePreviewModal();
+      openTaskModal(null, null, t);
+    }
+
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !document.getElementById('preview-modal').classList.contains('hidden')) {
+      if (e.key !== 'Escape') return;
+      if (!document.getElementById('task-modal').classList.contains('hidden')) {
+        closeTaskModal();
+      } else if (!document.getElementById('preview-modal').classList.contains('hidden')) {
         closePreviewModal();
       }
     });
@@ -952,10 +1226,12 @@
     function renderList() {
       const q = document.getElementById('search-input').value.trim().toLowerCase();
       const st = document.getElementById('status-filter').value;
+      const sortBy = document.getElementById('sort-select').value;
       const sponsoredOnly = document.getElementById('sponsored-only').checked;
       const unreturnedOnly = document.getElementById('unreturned-only').checked;
 
       const filtered = state.tasks.filter(t => {
+        if (state.hideClosed && st !== '已結案' && t.status === '已結案') return false;
         if (st !== 'all' && t.status !== st) return false;
         if (sponsoredOnly && !t.is_sponsored) return false;
         if (unreturnedOnly && !(t.product_type === '借測品' && !t.is_returned)) return false;
@@ -964,6 +1240,26 @@
           if (!hay.includes(q)) return false;
         }
         return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (sortBy === 'nearest_date') {
+          const da = getLatestTaskEvent(a)?.date || '9999-99-99';
+          const db = getLatestTaskEvent(b)?.date || '9999-99-99';
+          return da.localeCompare(db);
+        }
+        if (sortBy === 'publish_desc') {
+          const pa = a.publish_date || '';
+          const pb = b.publish_date || '';
+          if (!pa && !pb) return 0;
+          if (!pa) return 1;
+          if (!pb) return -1;
+          return pb.localeCompare(pa);
+        }
+        if (sortBy === 'amount_desc') {
+          return (b.is_sponsored ? Number(b.amount || 0) : -1) - (a.is_sponsored ? Number(a.amount || 0) : -1);
+        }
+        return String(b.created_at || '').localeCompare(String(a.created_at || ''));
       });
 
       const container = document.getElementById('task-list-container');
@@ -982,15 +1278,17 @@
         ].filter(Boolean).join('');
 
         const safeLink = t.external_link && /^https?:\/\//i.test(t.external_link)
-          ? `<a href="${esc(t.external_link)}" target="_blank" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs">🔗 開啟連結</a>` : '';
+          ? `<a href="${esc(t.external_link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs">🔗 連結</a>` : '';
+        const locateBtn = getLatestTaskEvent(t)
+          ? `<button type="button" onclick="event.stopPropagation(); locateOnCalendar('${esc(t.id)}')" class="text-slate-500 hover:text-indigo-600 text-xs">📅 定位</button>` : '';
 
         return `
-          <div onclick="openTaskModal('${t.id}')" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 hover:border-indigo-300 cursor-pointer transition flex flex-col justify-between gap-3">
+          <div onclick="openPreviewModal('${esc(t.id)}')" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 hover:border-indigo-300 cursor-pointer transition flex flex-col justify-between gap-3">
             <div>
               <div class="flex items-start justify-between gap-2">
-                <div>
-                  <h4 class="font-bold text-slate-900">${esc(t.title)}</h4>
-                  <p class="text-xs text-slate-500 mt-0.5">${esc(t.company || '未填寫公司')} ${t.contact_info ? `· ${esc(t.contact_info)}` : ''}</p>
+                <div class="min-w-0">
+                  <h4 class="font-bold text-slate-900 break-words">${esc(t.title)}</h4>
+                  <p class="text-xs text-slate-500 mt-0.5 break-words">${esc(t.company || '未填寫公司')} ${t.contact_info ? `· ${esc(t.contact_info)}` : ''}</p>
                 </div>
                 <span class="shrink-0 text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span>
               </div>
@@ -998,29 +1296,61 @@
               ${t.notes ? `<p class="text-xs text-slate-600 mt-2.5 line-clamp-2">${esc(t.notes)}</p>` : ''}
             </div>
             <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 ${t.is_sponsored ? `<span class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">💰 NT$ ${Number(t.amount || 0).toLocaleString()} (${esc(t.payment_status)})</span>` : '<span class="text-slate-400">非業配</span>'}
                 ${t.product_type === '借測品' ? `<span class="px-2 py-0.5 rounded ${t.is_returned ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700 font-medium'}">${t.is_returned ? '借測已還' : '借測待還'}</span>` : ''}
               </div>
-              ${safeLink}
+              <div class="flex items-center gap-3 shrink-0">${locateBtn}${safeLink}</div>
             </div>
           </div>`;
       }).join('');
     }
 
-    // ================= 業配財務統計與 CSV 匯出 =================
+    // ================= 業配財務統計與匯出（CSV / JSON） =================
+    function setFinanceThisMonth(shouldRender = true) {
+      const now = getToday();
+      document.getElementById('finance-month').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+      if (shouldRender) renderFinance();
+    }
+
     function getFilteredFinanceTasks() {
-      const m = document.getElementById('finance-month').value; // YYYY-MM or ''
+      const m = document.getElementById('finance-month').value;
+      const basis = document.getElementById('finance-basis').value;
       return state.tasks.filter(t => {
         if (!t.is_sponsored) return false;
         if (!m) return true;
+        if (basis === 'payment') {
+          return !!(t.expected_payment_date && t.expected_payment_date.startsWith(m));
+        }
         const refDate = t.publish_date || t.expected_payment_date || (t.created_at || '').slice(0, 10);
         return refDate.startsWith(m);
       });
     }
 
     function renderFinance() {
+      const m = document.getElementById('finance-month').value;
+      const basis = document.getElementById('finance-basis').value;
       const list = getFilteredFinanceTasks();
+
+      document.getElementById('th-publish').className = `px-4 py-3 ${basis === 'publish' ? 'text-indigo-700 font-bold' : ''}`;
+      document.getElementById('th-payment').className = `px-4 py-3 ${basis === 'payment' ? 'text-indigo-700 font-bold' : ''}`;
+
+      const noteEl = document.getElementById('finance-basis-note');
+      if (basis === 'payment' && m) {
+        const missing = state.tasks.filter(t => t.is_sponsored && !t.expected_payment_date).length;
+        if (missing > 0) {
+          noteEl.textContent = `※ 目前依「預計入帳日」統計；另有 ${missing} 筆業配尚未設定預計入帳日（點「顯示全部」可查看）。`;
+          noteEl.classList.remove('hidden');
+        } else {
+          noteEl.classList.add('hidden');
+        }
+      } else if (basis === 'publish' && m) {
+        noteEl.textContent = '※ 優先依「上線日」歸類月份；未填上線日時改採預計入帳日或建立日。';
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
       let total = 0, paid = 0, pending = 0;
       list.forEach(t => {
         const amt = Number(t.amount || 0);
@@ -1035,7 +1365,7 @@
 
       const tbody = document.getElementById('finance-table-body');
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">此期間沒有業配紀錄</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的業配紀錄</td></tr>`;
         return;
       }
 
@@ -1043,7 +1373,7 @@
         const badge = t.payment_status === '已入帳' ? 'bg-emerald-100 text-emerald-700'
           : (t.payment_status === '已請款' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800');
         return `
-          <tr onclick="openTaskModal('${t.id}')" class="hover:bg-slate-50 cursor-pointer">
+          <tr onclick="openPreviewModal('${esc(t.id)}')" class="hover:bg-slate-50 cursor-pointer">
             <td class="px-4 py-3">
               <div class="font-medium text-slate-900">${esc(t.title)}</div>
               <div class="text-xs text-slate-500">${esc(t.company)}</div>
@@ -1059,11 +1389,23 @@
     function exportCSV() {
       const list = getFilteredFinanceTasks();
       if (list.length === 0) { alert('目前沒有可匯出的業配資料'); return; }
-      const headers = ['工作內容', '所屬公司', '進度狀態', '上線日期', '金額', '請款狀態', '預計入帳日', '聯絡窗口', '注意事項'];
+      const basis = document.getElementById('finance-basis').value;
+      const basisLabel = basis === 'payment' ? '依入帳日' : '依上線日';
+      const monthLabel = document.getElementById('finance-month').value || '全部';
+
+      const headers = [
+        '工作內容', '所屬公司', '進度狀態', '產品性質', '借測是否歸還',
+        '洽談日期', '收到產品', '初次交稿', '完成/上線日', '產品歸還日',
+        '是否業配', '金額', '請款狀態', '預計入帳日',
+        '聯絡窗口', '外部連結', '注意事項', '建立時間'
+      ];
       const csvEscape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const rows = list.map(t => [
-        t.title, t.company, t.status, t.publish_date || '', t.amount || 0,
-        t.payment_status, t.expected_payment_date || '', t.contact_info, t.notes
+        t.title, t.company, t.status, t.product_type,
+        t.product_type === '借測品' ? (t.is_returned ? '已歸還' : '待歸還') : '',
+        t.negotiate_date || '', t.receive_date || '', t.draft_date || '', t.publish_date || '', t.return_date || '',
+        t.is_sponsored ? '是' : '否', t.amount || 0, t.payment_status, t.expected_payment_date || '',
+        t.contact_info, t.external_link, t.notes, formatDateTime(t.created_at)
       ].map(csvEscape).join(','));
 
       const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
@@ -1071,12 +1413,28 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `業配報表_${document.getElementById('finance-month').value || '全部'}.csv`;
+      a.download = `業配報表_${basisLabel}_${monthLabel}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
 
-    // ================= 新增 / 編輯彈窗 =================
+    function exportJSON() {
+      const payload = {
+        exported_at: new Date().toISOString(),
+        version: 2,
+        total: state.tasks.length,
+        tasks: state.tasks
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `工作排程備份_${getTodayStr()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // ================= 新增 / 編輯 / 複製任務彈窗 =================
     function toggleProductFields() {
       const isLoan = document.getElementById('f-product-type').value === '借測品';
       document.getElementById('f-returned-wrap').classList.toggle('hidden', !isLoan);
@@ -1087,7 +1445,7 @@
       document.getElementById('finance-fields').classList.toggle('hidden', !isSp);
     }
 
-    function openTaskModal(taskId = null, presetDate = null) {
+    function openTaskModal(taskId = null, presetDate = null, duplicateSource = null) {
       const form = document.getElementById('task-form');
       form.reset();
       document.getElementById('f-id').value = '';
@@ -1117,10 +1475,24 @@
         document.getElementById('f-payment-status').value = t.payment_status || '未請款';
         document.getElementById('f-expected-payment-date').value = t.expected_payment_date || '';
         document.getElementById('f-notes').value = t.notes || '';
+      } else if (duplicateSource) {
+        const s = duplicateSource;
+        document.getElementById('modal-title').textContent = '新增任務（複製建立）';
+        document.getElementById('f-title').value = s.title ? `${s.title}（複製）` : '';
+        document.getElementById('f-company').value = s.company || '';
+        document.getElementById('f-status').value = '洽談中';
+        document.getElementById('f-contact').value = s.contact_info || '';
+        document.getElementById('f-product-type').value = s.product_type || '無產品';
+        document.getElementById('f-is-returned').checked = false;
+        document.getElementById('f-negotiate-date').value = getTodayStr();
+        document.getElementById('f-is-sponsored').checked = !!s.is_sponsored;
+        document.getElementById('f-amount').value = s.is_sponsored ? (s.amount || '') : '';
+        document.getElementById('f-payment-status').value = '未請款';
+        document.getElementById('f-notes').value = s.notes || '';
       } else if (presetDate) {
         document.getElementById('f-publish-date').value = presetDate;
       } else {
-        document.getElementById('f-negotiate-date').value = formatDate(new Date());
+        document.getElementById('f-negotiate-date').value = getTodayStr();
       }
 
       toggleProductFields();
@@ -1169,7 +1541,7 @@
         return;
       }
       closeTaskModal();
-      await loadTasks();
+      await loadTasks(false);
     });
 
     async function deleteTask() {
@@ -1178,7 +1550,7 @@
       const { error } = await sb.from('tasks').delete().eq('id', id);
       if (error) { alert('刪除失敗：' + error.message); return; }
       closeTaskModal();
-      await loadTasks();
+      await loadTasks(false);
     }
 
     init();
