@@ -407,7 +407,7 @@
 
       btn.disabled = false; btn.textContent = '登入';
       if (error) {
-        errEl.textContent = '登入失敗：請確認帳號密碼是否正確。';
+        errEl.textContent = '登入失敗：' + error.message;
         errEl.classList.remove('hidden');
       }
     });
