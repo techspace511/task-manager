@@ -216,6 +216,27 @@
     </nav>
   </div>
 
+
+  <!-- ================= 任務預覽視窗 ================= -->
+  <div id="preview-modal" onclick="if (event.target === this) closePreviewModal()" class="fixed inset-0 bg-black/50 z-40 hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div id="preview-badges" class="flex flex-wrap items-center gap-1.5 mb-1.5"></div>
+          <h3 id="preview-title" class="font-bold text-lg text-slate-900 break-words"></h3>
+        </div>
+        <button type="button" onclick="closePreviewModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none shrink-0 p-1" aria-label="關閉預覽">✕</button>
+      </div>
+
+      <div id="preview-body" class="p-5 overflow-y-auto space-y-4 text-sm"></div>
+
+      <div class="px-5 py-3 border-t border-slate-100 flex items-center justify-end gap-2 bg-slate-50/70">
+        <button type="button" onclick="closePreviewModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm">關閉</button>
+        <button type="button" onclick="editFromPreview()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium">編輯任務</button>
+      </div>
+    </div>
+  </div>
+  
   <!-- ================= 新增 / 編輯任務視窗 ================= -->
   <div id="task-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
@@ -588,27 +609,70 @@
     }
 
     // ================= 日曆與側邊欄 =================
+    const EVENT_META = {
+      negotiate: { label: '洽談', fullLabel: '洽談日期', icon: '💬', badge: 'bg-purple-100 text-purple-700' },
+      receive:   { label: '收貨', fullLabel: '收到產品', icon: '📦', badge: 'bg-blue-100 text-blue-700' },
+      draft:     { label: '初稿', fullLabel: '初次交稿', icon: '✍️', badge: 'bg-amber-100 text-amber-800' },
+      publish:   { label: '上線', fullLabel: '完成 / 上線時間', icon: '🚀', badge: 'bg-emerald-100 text-emerald-700' },
+      return:    { label: '歸還', fullLabel: '產品歸還日', icon: '↩️', badge: 'bg-rose-100 text-rose-700' }
+    };
+
+    function getTaskEvent(t, type) {
+      const dateMap = {
+        negotiate: t.negotiate_date,
+        receive: t.receive_date,
+        draft: t.draft_date,
+        publish: t.publish_date,
+        return: t.return_date
+      };
+      const date = dateMap[type];
+      if (!date) return null;
+      if (type === 'return') {
+        return {
+          type: 'return',
+          date,
+          label: t.is_returned ? '已還' : '歸還',
+          badge: t.is_returned ? 'bg-slate-100 text-slate-400 line-through' : 'bg-rose-100 text-rose-700',
+          task: t
+        };
+      }
+      const meta = EVENT_META[type];
+      return { type, date, label: meta.label, badge: meta.badge, task: t };
+    }
+
+    function getLatestTaskEvent(t) {
+      const unreturnedLoan = t.product_type === '借測品' && !t.is_returned && !!t.return_date;
+      const priorityByStatus = {
+        '洽談中': ['negotiate', 'receive', 'draft', 'publish', 'return'],
+        '待收貨': ['receive', 'negotiate', 'draft', 'publish', 'return'],
+        '測試/撰稿中': ['draft', 'receive', 'publish', 'negotiate', 'return'],
+        '廠商審稿': ['draft', 'publish', 'receive', 'negotiate', 'return'],
+        '已上線': unreturnedLoan
+          ? ['return', 'publish', 'draft', 'receive', 'negotiate']
+          : ['publish', 'draft', 'receive', 'negotiate', 'return'],
+        '已結案': ['return', 'publish', 'draft', 'receive', 'negotiate']
+      };
+      const order = priorityByStatus[t.status] || ['return', 'publish', 'draft', 'receive', 'negotiate'];
+      for (const type of order) {
+        const ev = getTaskEvent(t, type);
+        if (ev) return ev;
+      }
+      return null;
+    }
+
     function buildEventsMap() {
       const map = {};
-      const pushEvent = (dateStr, ev) => {
-        if (!dateStr) return;
-        if (state.calendarFilter !== 'all' && state.calendarFilter !== ev.type) return;
-        if (!map[dateStr]) map[dateStr] = [];
-        map[dateStr].push(ev);
+      const pushEvent = (ev) => {
+        if (!ev || !ev.date) return;
+        if (!map[ev.date]) map[ev.date] = [];
+        map[ev.date].push(ev);
       };
 
       state.tasks.forEach(t => {
-        pushEvent(t.negotiate_date, { type: 'negotiate', label: '洽談', badge: 'bg-purple-100 text-purple-700', task: t });
-        pushEvent(t.receive_date, { type: 'receive', label: '收貨', badge: 'bg-blue-100 text-blue-700', task: t });
-        pushEvent(t.draft_date, { type: 'draft', label: '初稿', badge: 'bg-amber-100 text-amber-800', task: t });
-        pushEvent(t.publish_date, { type: 'publish', label: '上線', badge: 'bg-emerald-100 text-emerald-700', task: t });
-        if (t.return_date) {
-          pushEvent(t.return_date, {
-            type: 'return',
-            label: t.is_returned ? '已還' : '歸還',
-            badge: t.is_returned ? 'bg-slate-100 text-slate-400 line-through' : 'bg-rose-100 text-rose-700',
-            task: t
-          });
+        if (state.calendarFilter === 'all') {
+          pushEvent(getLatestTaskEvent(t));
+        } else {
+          pushEvent(getTaskEvent(t, state.calendarFilter));
         }
       });
       return map;
@@ -681,6 +745,54 @@
       document.getElementById('calendar-grid').innerHTML = html;
     }
 
+    let currentPreviewTaskId = null;
+
+    function linkifyText(text) {
+      const raw = String(text || '');
+      const urlRegex = /https?:\/\/[^\s<>"'，。；！？、（）「」『』【】]+/gi;
+      let result = '';
+      let lastIndex = 0;
+      let match;
+
+      while ((match = urlRegex.exec(raw)) !== null) {
+        result += esc(raw.slice(lastIndex, match.index));
+        let url = match[0];
+        let trailing = '';
+
+        while (url.length > 0) {
+          const lastChar = url.slice(-1);
+          const isTrailingPunct = /[.,;:!?]/.test(lastChar);
+          const isUnbalancedParen = lastChar === ')' &&
+            (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length;
+          if (isTrailingPunct || isUnbalancedParen) {
+            trailing = lastChar + trailing;
+            url = url.slice(0, -1);
+          } else {
+            break;
+          }
+        }
+
+        if (/^https?:\/\//i.test(url)) {
+          const safeUrl = esc(url);
+          result += `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${safeUrl}</a>`;
+        } else {
+          result += esc(url);
+        }
+        result += esc(trailing);
+        lastIndex = match.index + match[0].length;
+      }
+
+      result += esc(raw.slice(lastIndex));
+      return result;
+    }
+
+    function formatDateTime(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${formatDate(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
     function renderSidebar() {
       document.getElementById('sidebar-date-title').textContent = `${state.selectedDate} 行程`;
       const eventsMap = buildEventsMap();
@@ -695,17 +807,146 @@
       container.innerHTML = dayEvents.map(ev => {
         const t = ev.task;
         return `
-          <div onclick="openTaskModal('${t.id}')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-300 cursor-pointer transition bg-slate-50/50">
+          <div onclick="openPreviewModal('${esc(t.id)}')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 cursor-pointer transition bg-slate-50/50">
             <div class="flex items-center justify-between gap-2 mb-1">
               <span class="text-xs font-bold px-2 py-0.5 rounded ${ev.badge}">${ev.label}</span>
               <span class="text-xs px-2 py-0.5 rounded ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span>
             </div>
             <h4 class="font-bold text-slate-900 text-sm">${esc(t.title)}</h4>
-            ${t.company ? `<p class="text-xs text-slate-500 mt-0.5">🏢 ${esc(t.company)} ${t.is_sponsored ? `· 💰 NT$ ${Number(t.amount || 0).toLocaleString()}` : ''}</p>` : ''}
-            ${t.notes ? `<p class="text-xs text-slate-600 mt-2 bg-white p-2 rounded border border-slate-100 whitespace-pre-line">${esc(t.notes)}</p>` : ''}
+            ${t.company ? `<p class="text-xs text-slate-500 mt-0.5">🏢 ${esc(t.company)} ${t.is_sponsored ? `· 💰 NT$ ${Number(t.amount || 0).toLocaleString()}` : ''}</p>` : (t.is_sponsored ? `<p class="text-xs text-slate-500 mt-0.5">💰 NT$ ${Number(t.amount || 0).toLocaleString()}</p>` : '')}
+            ${t.notes ? `<p class="text-xs text-slate-600 mt-2 bg-white p-2 rounded border border-slate-100 line-clamp-2 whitespace-pre-line">${esc(t.notes)}</p>` : ''}
+            <div class="mt-2 text-right text-[11px] text-indigo-600 font-medium">查看預覽 ›</div>
           </div>`;
       }).join('');
     }
+
+    function openPreviewModal(taskId) {
+      const t = state.tasks.find(x => x.id === taskId);
+      if (!t) return;
+      currentPreviewTaskId = t.id;
+
+      const latestEv = getLatestTaskEvent(t);
+      const productBadge = t.product_type === '借測品'
+        ? `<span class="text-xs px-2 py-0.5 rounded font-medium ${t.is_returned ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700'}">${t.is_returned ? '借測品（已歸還）' : '借測品（待歸還）'}</span>`
+        : (t.product_type && t.product_type !== '無產品'
+          ? `<span class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">${esc(t.product_type)}</span>`
+          : '');
+
+      document.getElementById('preview-title').textContent = t.title || '';
+      document.getElementById('preview-badges').innerHTML = `
+        <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100 text-slate-700'}">${esc(t.status || '洽談中')}</span>
+        ${productBadge}
+        ${t.is_sponsored ? `<span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">💰 業配</span>` : ''}
+      `;
+
+      const milestoneRows = [
+        { type: 'negotiate', date: t.negotiate_date },
+        { type: 'receive', date: t.receive_date },
+        { type: 'draft', date: t.draft_date },
+        { type: 'publish', date: t.publish_date },
+        { type: 'return', date: t.return_date }
+      ].map(item => {
+        const meta = EVENT_META[item.type];
+        const isCurrent = latestEv && latestEv.type === item.type;
+        const dateText = item.date ? esc(item.date) : '<span class="text-slate-400">未設定</span>';
+        const returnTag = (item.type === 'return' && item.date && t.product_type === '借測品')
+          ? `<span class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded ${t.is_returned ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700'}">${t.is_returned ? '已寄回' : '待歸還'}</span>`
+          : '';
+        const currentTag = isCurrent
+          ? `<span class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded bg-indigo-600 text-white font-medium">目前月曆顯示</span>`
+          : '';
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-lg border ${isCurrent ? 'bg-indigo-50/70 border-indigo-200' : 'bg-white border-slate-100'}">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span>${meta.icon}</span>
+              <span class="font-medium text-slate-700">${meta.fullLabel}</span>
+              ${currentTag}
+            </div>
+            <div class="text-right shrink-0 font-medium ${item.date ? 'text-slate-900' : 'text-slate-400'}">
+              ${dateText}${returnTag}
+            </div>
+          </div>`;
+      }).join('');
+
+      const extLinkRaw = String(t.external_link || '').trim();
+      const extLinkHtml = extLinkRaw
+        ? (/^https?:\/\//i.test(extLinkRaw)
+          ? `<a href="${esc(extLinkRaw)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${esc(extLinkRaw)}</a>`
+          : `<span class="text-slate-700 break-all">${esc(extLinkRaw)}</span>`)
+        : '<span class="text-slate-400">未填寫</span>';
+
+      const createdText = formatDateTime(t.created_at);
+
+      const financeHtml = t.is_sponsored ? `
+        <div class="p-3.5 bg-indigo-50/60 rounded-xl border border-indigo-100 space-y-2">
+          <div class="font-bold text-indigo-900">💰 業配與請款資訊</div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <div class="bg-white rounded-lg p-2.5 border border-indigo-100/80">
+              <div class="text-slate-500 mb-0.5">金額</div>
+              <div class="font-bold text-slate-900 text-sm">NT$ ${Number(t.amount || 0).toLocaleString()}</div>
+            </div>
+            <div class="bg-white rounded-lg p-2.5 border border-indigo-100/80">
+              <div class="text-slate-500 mb-0.5">請款狀態</div>
+              <div class="font-bold text-slate-900 text-sm">${esc(t.payment_status || '未請款')}</div>
+            </div>
+            <div class="bg-white rounded-lg p-2.5 border border-indigo-100/80">
+              <div class="text-slate-500 mb-0.5">預計入帳日</div>
+              <div class="font-bold text-slate-900 text-sm">${t.expected_payment_date ? esc(t.expected_payment_date) : '未設定'}</div>
+            </div>
+          </div>
+        </div>` : '';
+
+      document.getElementById('preview-body').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <div class="text-xs text-slate-500 mb-0.5">所屬公司 / 品牌</div>
+            <div class="font-medium text-slate-900 break-words">${t.company ? esc(t.company) : '<span class="text-slate-400">未填寫</span>'}</div>
+          </div>
+          <div>
+            <div class="text-xs text-slate-500 mb-0.5">聯絡窗口</div>
+            <div class="text-slate-800 break-words">${t.contact_info ? linkifyText(t.contact_info) : '<span class="text-slate-400">未填寫</span>'}</div>
+          </div>
+          <div class="sm:col-span-2">
+            <div class="text-xs text-slate-500 mb-0.5">雲端資料 / 文章連結</div>
+            <div>${extLinkHtml}</div>
+          </div>
+        </div>
+
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-700">📅 各項進度日期</span>
+            ${createdText ? `<span class="text-[11px] text-slate-400">建立於 ${esc(createdText)}</span>` : ''}
+          </div>
+          <div class="space-y-1.5">${milestoneRows}</div>
+        </div>
+
+        ${financeHtml}
+
+        <div class="p-3.5 bg-white rounded-xl border border-slate-200">
+          <div class="font-bold text-slate-700 mb-1.5">📝 注意事項 / 備註</div>
+          <div class="text-slate-700 whitespace-pre-line break-words leading-relaxed">${t.notes ? linkifyText(t.notes) : '<span class="text-slate-400">無備註</span>'}</div>
+        </div>
+      `;
+
+      document.getElementById('preview-modal').classList.remove('hidden');
+    }
+
+    function closePreviewModal() {
+      currentPreviewTaskId = null;
+      document.getElementById('preview-modal').classList.add('hidden');
+    }
+
+    function editFromPreview() {
+      const id = currentPreviewTaskId;
+      closePreviewModal();
+      if (id) openTaskModal(id);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !document.getElementById('preview-modal').classList.contains('hidden')) {
+        closePreviewModal();
+      }
+    });
 
     // ================= 任務清單 =================
     function renderList() {
