@@ -51,21 +51,30 @@
   <div id="main-view" class="hidden pb-20 sm:pb-8">
     <!-- 頂部導覽列 -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-30 safe-pt">
-      <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="text-xl">📅</span>
-          <h1 class="font-bold text-lg text-slate-900">工作排程</h1>
+      <div class="max-w-7xl mx-auto px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-xl shrink-0">📅</span>
+          <div class="leading-tight min-w-0">
+            <h1 class="font-bold text-base sm:text-lg text-slate-900 truncate">工作排程</h1>
+            <p id="sync-status" class="text-[10px] sm:text-[11px] text-slate-400 truncate">尚未同步</p>
+          </div>
         </div>
-        <nav class="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+        <nav class="hidden sm:flex items-center gap-1 bg-slate-100 p-1 rounded-lg shrink-0">
           <button onclick="switchTab('calendar')" data-tab="calendar" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium">日曆排程</button>
           <button onclick="switchTab('list')" data-tab="list" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium">任務清單</button>
           <button onclick="switchTab('finance')" data-tab="finance" class="tab-btn px-3 py-1.5 rounded-md text-sm font-medium">業配財務</button>
         </nav>
-        <div class="flex items-center gap-2">
-          <button onclick="openTaskModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm">
-            <span>＋</span><span>新增任務</span>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button id="refresh-btn" onclick="manualSync()" type="button" class="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-indigo-600 disabled:opacity-50 transition" title="立即重新同步" aria-label="立即重新同步">
+            <svg id="refresh-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
           </button>
-          <button onclick="logout()" class="text-slate-500 hover:text-slate-800 text-sm px-2 py-1.5" title="登出">登出</button>
+          <button onclick="openTaskModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-2.5 sm:px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm whitespace-nowrap">
+            <span>＋</span><span>新增<span class="hidden sm:inline">任務</span></span>
+          </button>
+          <button onclick="logout()" class="text-slate-500 hover:text-slate-800 text-xs sm:text-sm px-1.5 sm:px-2 py-1.5 whitespace-nowrap" title="登出">登出</button>
         </div>
       </div>
     </header>
@@ -94,6 +103,7 @@
             </div>
             <div class="flex flex-wrap gap-1.5 text-xs" id="calendar-filters">
               <button onclick="setCalendarFilter('all')" data-filter="all" class="filter-pill px-2.5 py-1 rounded-full border">全部</button>
+              <button onclick="setCalendarFilter('negotiate')" data-filter="negotiate" class="filter-pill px-2.5 py-1 rounded-full border">💬 洽談</button>
               <button onclick="setCalendarFilter('receive')" data-filter="receive" class="filter-pill px-2.5 py-1 rounded-full border">📦 收貨</button>
               <button onclick="setCalendarFilter('draft')" data-filter="draft" class="filter-pill px-2.5 py-1 rounded-full border">✍️ 初稿</button>
               <button onclick="setCalendarFilter('publish')" data-filter="publish" class="filter-pill px-2.5 py-1 rounded-full border">🚀 上線</button>
@@ -265,6 +275,10 @@
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <label class="block text-xs text-purple-700 font-medium mb-1">💬 洽談日期（尚未收到產品時可先填寫）</label>
+              <input id="f-negotiate-date" type="date" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+            </div>
             <div>
               <label class="block text-xs text-blue-700 font-medium mb-1">📦 收到產品</label>
               <input id="f-receive-date" type="date" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
@@ -421,29 +435,55 @@
     let isAutoSyncing = false;
     let lastSyncAt = 0;
     let syncSeq = 0;
-    
+
+    function setSyncStatus(mode, text, titleText = '') {
+      const el = document.getElementById('sync-status');
+      const icon = document.getElementById('refresh-icon');
+      const btn = document.getElementById('refresh-btn');
+      if (el) {
+        el.textContent = text;
+        el.title = titleText || text;
+        if (mode === 'syncing') {
+          el.className = 'text-[10px] sm:text-[11px] text-indigo-500 truncate';
+        } else if (mode === 'error') {
+          el.className = 'text-[10px] sm:text-[11px] text-rose-500 truncate';
+        } else {
+          el.className = 'text-[10px] sm:text-[11px] text-slate-400 truncate';
+        }
+      }
+      if (icon) icon.classList.toggle('animate-spin', mode === 'syncing');
+      if (btn) btn.disabled = mode === 'syncing';
+    }
+
     async function loadTasks(silent = false) {
       if (!sb || !state.user) return;
       if (silent && isAutoSyncing) return;
       const mySeq = ++syncSeq;
       isAutoSyncing = true;
+      setSyncStatus('syncing', '同步中...');
       try {
         const { data, error } = await sb
           .from('tasks')
           .select('*')
           .order('created_at', { ascending: false });
 
-        if (mySeq !== syncSeq) return; // 若已有更新的請求發出，忽略舊回應
+        if (mySeq !== syncSeq) return;
         if (error) {
+          setSyncStatus('error', '同步失敗', error.message);
           if (!silent) alert('讀取資料失敗：' + error.message);
           else console.warn('背景同步失敗：', error.message);
           return;
         }
         state.tasks = data || [];
         lastSyncAt = Date.now();
+        const d = new Date(lastSyncAt);
+        const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        const full = `上次同步：${formatDate(d)} ${hm}:${pad(d.getSeconds())}`;
+        setSyncStatus('ok', `已同步 ${hm}`, full);
         renderAll();
       } catch (err) {
         if (mySeq === syncSeq) {
+          setSyncStatus('error', navigator.onLine ? '同步失敗' : '目前離線', err.message);
           if (!silent) alert('讀取資料失敗：' + err.message);
           else console.warn('背景同步失敗：', err.message);
         }
@@ -452,11 +492,19 @@
       }
     }
 
+    function manualSync() {
+      if (!navigator.onLine) {
+        setSyncStatus('error', '目前離線');
+        return;
+      }
+      loadTasks(false);
+    }
+
     // 切換分頁、切回視窗、iOS 喚醒或恢復網路時自動同步
     function triggerAutoSync() {
       if (!sb || !state.user) return;
       if (document.visibilityState === 'hidden') return;
-      if (Date.now() - lastSyncAt < 3000) return; // 3 秒內不重複抓取，避免連發請求
+      if (Date.now() - lastSyncAt < 3000) return;
       loadTasks(true);
     }
 
@@ -467,7 +515,10 @@
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) triggerAutoSync();
     });
-    window.addEventListener('online', triggerAutoSync);
+    window.addEventListener('online', () => loadTasks(true));
+    window.addEventListener('offline', () => {
+      if (!isAutoSyncing) setSyncStatus('error', '目前離線');
+    });
 
     function renderAll() {
       renderAlerts();
@@ -547,6 +598,7 @@
       };
 
       state.tasks.forEach(t => {
+        pushEvent(t.negotiate_date, { type: 'negotiate', label: '洽談', badge: 'bg-purple-100 text-purple-700', task: t });
         pushEvent(t.receive_date, { type: 'receive', label: '收貨', badge: 'bg-blue-100 text-blue-700', task: t });
         pushEvent(t.draft_date, { type: 'draft', label: '初稿', badge: 'bg-amber-100 text-amber-800', task: t });
         pushEvent(t.publish_date, { type: 'publish', label: '上線', badge: 'bg-emerald-100 text-emerald-700', task: t });
@@ -681,6 +733,7 @@
 
       container.innerHTML = filtered.map(t => {
         const dates = [
+          t.negotiate_date ? `<span class="text-purple-700 bg-purple-50 px-2 py-0.5 rounded">💬 洽談 ${t.negotiate_date}</span>` : '',
           t.receive_date ? `<span class="text-blue-700 bg-blue-50 px-2 py-0.5 rounded">📦 收貨 ${t.receive_date}</span>` : '',
           t.draft_date ? `<span class="text-amber-800 bg-amber-50 px-2 py-0.5 rounded">✍️ 初稿 ${t.draft_date}</span>` : '',
           t.publish_date ? `<span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">🚀 上線 ${t.publish_date}</span>` : '',
@@ -813,6 +866,7 @@
         document.getElementById('f-link').value = t.external_link || '';
         document.getElementById('f-product-type').value = t.product_type || '無產品';
         document.getElementById('f-is-returned').checked = !!t.is_returned;
+        document.getElementById('f-negotiate-date').value = t.negotiate_date || '';
         document.getElementById('f-receive-date').value = t.receive_date || '';
         document.getElementById('f-draft-date').value = t.draft_date || '';
         document.getElementById('f-publish-date').value = t.publish_date || '';
@@ -824,6 +878,8 @@
         document.getElementById('f-notes').value = t.notes || '';
       } else if (presetDate) {
         document.getElementById('f-publish-date').value = presetDate;
+      } else {
+        document.getElementById('f-negotiate-date').value = formatDate(new Date());
       }
 
       toggleProductFields();
@@ -850,6 +906,7 @@
         external_link: document.getElementById('f-link').value.trim(),
         product_type: document.getElementById('f-product-type').value,
         is_returned: document.getElementById('f-is-returned').checked,
+        negotiate_date: document.getElementById('f-negotiate-date').value || null,
         receive_date: document.getElementById('f-receive-date').value || null,
         draft_date: document.getElementById('f-draft-date').value || null,
         publish_date: document.getElementById('f-publish-date').value || null,
