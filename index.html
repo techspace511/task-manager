@@ -418,19 +418,56 @@
     }
 
     // ================= 資料讀取與儲存 =================
-    async function loadTasks() {
-      const { data, error } = await sb
-        .from('tasks')
-        .select('*')
-        .order('created_at', { ascending: false });
+    let isAutoSyncing = false;
+    let lastSyncAt = 0;
+    let syncSeq = 0;
+    
+    async function loadTasks(silent = false) {
+      if (!sb || !state.user) return;
+      if (silent && isAutoSyncing) return;
+      const mySeq = ++syncSeq;
+      isAutoSyncing = true;
+      try {
+        const { data, error } = await sb
+          .from('tasks')
+          .select('*')
+          .order('created_at', { ascending: false });
 
-      if (error) {
-        alert('讀取資料失敗：' + error.message);
-        return;
+        if (mySeq !== syncSeq) return; // 若已有更新的請求發出，忽略舊回應
+        if (error) {
+          if (!silent) alert('讀取資料失敗：' + error.message);
+          else console.warn('背景同步失敗：', error.message);
+          return;
+        }
+        state.tasks = data || [];
+        lastSyncAt = Date.now();
+        renderAll();
+      } catch (err) {
+        if (mySeq === syncSeq) {
+          if (!silent) alert('讀取資料失敗：' + err.message);
+          else console.warn('背景同步失敗：', err.message);
+        }
+      } finally {
+        if (mySeq === syncSeq) isAutoSyncing = false;
       }
-      state.tasks = data || [];
-      renderAll();
     }
+
+    // 切換分頁、切回視窗、iOS 喚醒或恢復網路時自動同步
+    function triggerAutoSync() {
+      if (!sb || !state.user) return;
+      if (document.visibilityState === 'hidden') return;
+      if (Date.now() - lastSyncAt < 3000) return; // 3 秒內不重複抓取，避免連發請求
+      loadTasks(true);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') triggerAutoSync();
+    });
+    window.addEventListener('focus', triggerAutoSync);
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) triggerAutoSync();
+    });
+    window.addEventListener('online', triggerAutoSync);
 
     function renderAll() {
       renderAlerts();
