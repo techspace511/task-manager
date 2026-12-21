@@ -93,7 +93,6 @@
       <!-- 分頁 1：日曆排程 -->
       <section id="tab-calendar" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-          <!-- 月份切換與節點篩選 -->
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2">
               <button onclick="changeMonth(-1)" class="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100">◀</button>
@@ -115,16 +114,13 @@
             </div>
           </div>
 
-          <!-- 星期列 -->
           <div class="grid grid-cols-7 text-center text-xs font-medium text-slate-500 mb-1">
             <div class="py-1 text-rose-500">日</div><div class="py-1">一</div><div class="py-1">二</div>
             <div class="py-1">三</div><div class="py-1">四</div><div class="py-1">五</div><div class="py-1 text-indigo-500">六</div>
           </div>
-          <!-- 日曆格子 -->
           <div id="calendar-grid" class="grid grid-cols-7 border-t border-l border-slate-200 rounded-lg overflow-hidden"></div>
         </div>
 
-        <!-- 每日行程側邊欄 -->
         <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 h-fit">
           <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
             <h3 id="sidebar-date-title" class="font-bold text-slate-900"></h3>
@@ -276,7 +272,7 @@
     <div class="bg-white rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
         <h3 id="modal-title" class="font-bold text-lg text-slate-900">新增任務</h3>
-        <button onclick="closeTaskModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
+        <button type="button" onclick="closeTaskModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">✕</button>
       </div>
 
       <form id="task-form" class="p-5 overflow-y-auto space-y-4 text-sm">
@@ -288,12 +284,29 @@
             <label class="block font-medium text-slate-700 mb-1">工作內容 *</label>
             <input id="f-title" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" placeholder="例如：新款路由器開箱評測" />
           </div>
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">所屬公司 / 品牌</label>
-            <input id="f-company" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" placeholder="例如：華碩 / 代理商" />
+
+          <!-- 所屬公司 / 品牌（支援記憶、關鍵字搜尋、清單選擇與連動） -->
+          <div id="company-field-wrap" class="relative">
+            <div class="flex items-center justify-between mb-1">
+              <label for="f-company" class="font-medium text-slate-700">所屬公司 / 品牌</label>
+              <button type="button" onclick="openDirectoryModal()" class="text-[11px] text-indigo-600 hover:underline font-medium">管理清單</button>
+            </div>
+            <div class="relative">
+              <input id="f-company" type="text" autocomplete="off"
+                onfocus="openCompanyDropdown()"
+                oninput="onCompanyInput()"
+                class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                placeholder="輸入關鍵字或選擇公司..." />
+              <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                <button type="button" id="f-company-clear" onclick="clearCompanyInput()" class="hidden w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清空公司" aria-label="清空公司">✕</button>
+                <button type="button" onclick="toggleCompanyDropdown()" class="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="展開公司清單" aria-label="展開公司清單">▾</button>
+              </div>
+            </div>
+            <div id="company-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto z-20"></div>
           </div>
+
           <div>
-            <label class="block font-medium text-slate-700 mb-1">進度狀態</label>
+            <label for="f-status" class="block font-medium text-slate-700 mb-1">進度狀態</label>
             <select id="f-status" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
               <option value="洽談中">洽談中</option>
               <option value="待收貨">待收貨</option>
@@ -303,11 +316,31 @@
               <option value="已結案">已結案</option>
             </select>
           </div>
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">聯絡窗口（姓名 / Email）</label>
-            <input id="f-contact" type="text" class="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="王小明 / ming@company.com" />
+
+          <!-- 聯絡窗口（滿版寬度避免 Email 被截斷，並與公司自動連動） -->
+          <div id="contact-field-wrap" class="sm:col-span-2 relative">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <label for="f-contact" class="font-medium text-slate-700">聯絡窗口（姓名 / Email）</label>
+              <div class="flex items-center gap-2 text-[11px]">
+                <span id="contact-scope-hint" class="text-slate-400"></span>
+                <button type="button" onclick="openDirectoryModal()" class="text-indigo-600 hover:underline font-medium">管理 / 刪減</button>
+              </div>
+            </div>
+            <div class="relative">
+              <input id="f-contact" type="text" autocomplete="off"
+                onfocus="openContactDropdown()"
+                oninput="onContactInput()"
+                class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 bg-white"
+                placeholder="輸入關鍵字或選擇聯絡窗口（例如：王小明 / ming@company.com）" />
+              <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                <button type="button" id="f-contact-clear" onclick="clearContactInput()" class="hidden w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清空窗口" aria-label="清空窗口">✕</button>
+                <button type="button" onclick="toggleContactDropdown()" class="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="展開窗口清單" aria-label="展開窗口清單">▾</button>
+              </div>
+            </div>
+            <div id="contact-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto z-20"></div>
           </div>
-          <div>
+
+          <div class="sm:col-span-2">
             <label class="block font-medium text-slate-700 mb-1">雲端資料 / 文章連結</label>
             <input id="f-link" type="url" class="w-full px-3 py-2 border border-slate-300 rounded-lg" placeholder="https://..." />
           </div>
@@ -397,6 +430,60 @@
     </div>
   </div>
 
+  <!-- ================= 公司與聯絡窗口管理視窗 ================= -->
+  <div id="directory-modal" onclick="if (event.target === this) closeDirectoryModal()" class="fixed inset-0 bg-black/55 z-[60] hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="font-bold text-lg text-slate-900">管理公司與聯絡窗口</h3>
+          <p class="text-xs text-slate-500 mt-0.5">異動會同步至雲端與所有裝置；新增或修改任務時也會自動記憶</p>
+        </div>
+        <button type="button" onclick="closeDirectoryModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none p-1">✕</button>
+      </div>
+
+      <div class="p-4 border-b border-slate-100 bg-slate-50 space-y-3 text-sm">
+        <div id="dir-error-banner" class="hidden p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs"></div>
+        <form onsubmit="submitDirAdd(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+          <input id="dir-add-company" type="text" class="sm:col-span-4 px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500" placeholder="公司 / 品牌（如：微星）" />
+          <input id="dir-add-contact" type="text" class="sm:col-span-6 px-3 py-2 border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500" placeholder="聯絡窗口（姓名 / Email，可留空僅新增公司）" />
+          <button type="submit" id="dir-add-btn" class="sm:col-span-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-3 py-2 rounded-lg whitespace-nowrap">＋ 加入</button>
+        </form>
+        <input id="dir-search" type="text" oninput="renderDirectoryModal()" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white outline-none focus:ring-2 focus:ring-indigo-500" placeholder="搜尋已記憶的公司或聯絡窗口..." />
+      </div>
+
+      <div id="dir-list-container" class="p-4 overflow-y-auto space-y-3 text-sm flex-1"></div>
+
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex justify-end">
+        <button type="button" onclick="closeDirectoryModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 刪除公司 / 聯絡窗口確認視窗 ================= -->
+  <div id="dir-delete-modal" onclick="if (event.target === this) closeDirDeleteModal()" class="fixed inset-0 bg-black/60 z-[70] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden text-sm">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="dir-del-title" class="font-bold text-base text-slate-900">確認刪除</h3>
+        <button type="button" onclick="closeDirDeleteModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="dir-del-desc" class="text-slate-700 leading-relaxed break-words"></p>
+        <div id="dir-del-note" class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg p-2.5 hidden"></div>
+        <label id="dir-del-sync-wrap" class="hidden flex items-start gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50 cursor-pointer select-none">
+          <input id="dir-del-sync-tasks" type="checkbox" class="mt-0.5 rounded text-rose-600" />
+          <span id="dir-del-sync-label" class="text-xs text-amber-900 leading-relaxed"></span>
+        </label>
+        <p id="dir-del-hint" class="text-xs text-slate-400 leading-relaxed">
+          ※ 未勾選清除舊任務時，歷史任務上的文字紀錄會保留，但之後不會再出現在下拉選單中。
+        </p>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/70 flex justify-end gap-2">
+        <button type="button" onclick="closeDirDeleteModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">取消</button>
+        <button type="button" id="dir-del-confirm-btn" onclick="confirmDirDelete()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium">確認刪除</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     // ==========================================
     // 請將原本填好的金鑰貼回 SUPABASE_ANON_KEY 引號內
@@ -416,6 +503,7 @@
     const getToday = () => new Date();
     const getTodayStr = () => formatDate(getToday());
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const norm = s => String(s || '').trim().toLowerCase();
 
     function loadBoolPref(key, fallback) {
       try {
@@ -434,12 +522,15 @@
     const state = {
       user: null,
       tasks: [],
+      contacts: [],
+      contactsError: '',
       currentTab: 'calendar',
       year: initToday.getFullYear(),
       month: initToday.getMonth(),
       selectedDate: formatDate(initToday),
       calendarFilter: 'all',
-      hideClosed: loadBoolPref('tm_hide_closed', false)
+      hideClosed: loadBoolPref('tm_hide_closed', false),
+      editingOrig: null
     };
 
     const STATUS_COLORS = {
@@ -473,6 +564,9 @@
     let isAutoSyncing = false;
     let lastSyncAt = 0;
     let syncSeq = 0;
+    let contactShowAll = false;
+    let dirEditingId = null;
+    let pendingDirDelete = null;
 
     // ================= 通用工具（連結、複製、時間） =================
     function linkifyText(text) {
@@ -655,21 +749,36 @@
       isAutoSyncing = true;
       setSyncStatus('syncing', '同步中...');
       try {
-        const { data, error } = await sb
-          .from('tasks')
-          .select('*')
-          .order('created_at', { ascending: false });
+        const [taskRes, contactRes] = await Promise.all([
+          sb.from('tasks').select('*').order('created_at', { ascending: false }),
+          sb.from('contacts').select('*').order('company', { ascending: true }).order('contact_info', { ascending: true })
+        ]);
 
         if (mySeq !== syncSeq) return;
-        if (error) {
-          setSyncStatus('error', '同步失敗', error.message);
-          if (!silent) alert('讀取資料失敗：' + error.message);
-          else console.warn('背景同步失敗：', error.message);
+        if (taskRes.error) {
+          setSyncStatus('error', '同步失敗', taskRes.error.message);
+          if (!silent) alert('讀取資料失敗：' + taskRes.error.message);
+          else console.warn('背景同步失敗：', taskRes.error.message);
           return;
         }
-        state.tasks = data || [];
+        state.tasks = taskRes.data || [];
+
+        if (contactRes.error) {
+          state.contactsError = contactRes.error.message;
+          console.warn('讀取公司/窗口清單失敗：', contactRes.error.message);
+        } else {
+          state.contactsError = '';
+          state.contacts = contactRes.data || [];
+        }
+
         markSyncedNow();
         renderAll();
+        if (!document.getElementById('task-modal').classList.contains('hidden')) {
+          updateContactScopeHint();
+        }
+        if (!document.getElementById('directory-modal').classList.contains('hidden') && !dirEditingId) {
+          renderDirectoryModal();
+        }
       } catch (err) {
         if (mySeq === syncSeq) {
           setSyncStatus('error', navigator.onLine ? '同步失敗' : '目前離線', err.message);
@@ -1213,9 +1322,742 @@
       openTaskModal(null, null, t);
     }
 
+    // ================= 公司與聯絡窗口記憶、連動與管理 =================
+    function findTasksUsingContact(company, contactInfo) {
+      const nComp = norm(company);
+      const nCont = norm(contactInfo);
+      if (!nCont) return [];
+      return state.tasks.filter(t => {
+        if (norm(t.contact_info) !== nCont) return false;
+        if (!nComp) return true;
+        return norm(t.company) === nComp;
+      });
+    }
+
+    function findTasksUsingCompany(company) {
+      const nComp = norm(company);
+      if (!nComp) return [];
+      return state.tasks.filter(t => norm(t.company) === nComp);
+    }
+
+    function getCompanyDirectory() {
+      const map = new Map();
+      state.contacts.forEach(c => {
+        const comp = String(c.company || '').trim();
+        if (!comp) return;
+        const key = norm(comp);
+        if (!map.has(key)) {
+          map.set(key, { name: comp, normName: key, contactSet: new Set(), rowIds: [] });
+        }
+        const entry = map.get(key);
+        entry.rowIds.push(c.id);
+        const cont = String(c.contact_info || '').trim();
+        if (cont) entry.contactSet.add(norm(cont));
+      });
+      return Array.from(map.values())
+        .map(e => ({ name: e.name, normName: e.normName, contactCount: e.contactSet.size, rowIds: e.rowIds }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant'));
+    }
+
+    function getAllContactsDeduped() {
+      const seen = new Set();
+      const out = [];
+      state.contacts.forEach(c => {
+        const cont = String(c.contact_info || '').trim();
+        if (!cont) return;
+        const comp = String(c.company || '').trim();
+        const key = `${norm(comp)}::${norm(cont)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        out.push({ id: c.id, company: comp, contact_info: cont });
+      });
+      return out.sort((a, b) => {
+        const cCmp = a.company.localeCompare(b.company, 'zh-Hant');
+        return cCmp !== 0 ? cCmp : a.contact_info.localeCompare(b.contact_info, 'zh-Hant');
+      });
+    }
+
+    async function ensureContactSaved(rawCompany, rawContact) {
+      if (!sb || !state.user || state.contactsError) return;
+      const company = String(rawCompany || '').trim();
+      const contact_info = String(rawContact || '').trim();
+      if (!company && !contact_info) return;
+
+      const exists = state.contacts.some(
+        c => norm(c.company) === norm(company) && norm(c.contact_info) === norm(contact_info)
+      );
+      if (exists) return;
+
+      const { data, error } = await sb
+        .from('contacts')
+        .insert([{ user_id: state.user.id, company, contact_info }])
+        .select()
+        .single();
+
+      if (error) {
+        if (error.code !== '23505') console.warn('自動記憶公司/窗口失敗：', error.message);
+        return;
+      }
+      if (data) state.contacts.push(data);
+    }
+
+    function toggleInputClearButtons() {
+      const compEl = document.getElementById('f-company');
+      const contEl = document.getElementById('f-contact');
+      document.getElementById('f-company-clear').classList.toggle('hidden', !compEl.value.trim());
+      document.getElementById('f-contact-clear').classList.toggle('hidden', !contEl.value.trim());
+    }
+
+    function updateContactScopeHint() {
+      const hintEl = document.getElementById('contact-scope-hint');
+      if (!hintEl) return;
+      if (state.contactsError) {
+        hintEl.textContent = '清單尚未就緒';
+        hintEl.className = 'text-rose-500';
+        return;
+      }
+      const comp = document.getElementById('f-company').value.trim();
+      const allContacts = getAllContactsDeduped();
+      if (!comp) {
+        hintEl.textContent = allContacts.length > 0 ? `共記憶 ${allContacts.length} 位窗口` : '';
+        hintEl.className = 'text-slate-400';
+        return;
+      }
+      const matched = allContacts.filter(c => norm(c.company) === norm(comp));
+      if (contactShowAll) {
+        hintEl.textContent = `顯示全部 ${allContacts.length} 位窗口`;
+        hintEl.className = 'text-slate-500';
+      } else {
+        hintEl.textContent = `已連動「${comp}」：${matched.length} 位窗口`;
+        hintEl.className = matched.length > 0 ? 'text-indigo-600 font-medium' : 'text-slate-400';
+      }
+    }
+
+    function closeCompanyDropdown() {
+      document.getElementById('company-dropdown').classList.add('hidden');
+    }
+
+    function closeContactDropdown() {
+      document.getElementById('contact-dropdown').classList.add('hidden');
+    }
+
+    function closeAllDropdowns() {
+      closeCompanyDropdown();
+      closeContactDropdown();
+    }
+
+    function openCompanyDropdown() {
+      closeContactDropdown();
+      renderCompanyDropdown();
+      document.getElementById('company-dropdown').classList.remove('hidden');
+    }
+
+    function toggleCompanyDropdown() {
+      const dd = document.getElementById('company-dropdown');
+      if (dd.classList.contains('hidden')) {
+        document.getElementById('f-company').focus();
+        openCompanyDropdown();
+      } else {
+        closeCompanyDropdown();
+      }
+    }
+
+    function onCompanyInput() {
+      contactShowAll = false;
+      toggleInputClearButtons();
+      updateContactScopeHint();
+      openCompanyDropdown();
+    }
+
+    function clearCompanyInput() {
+      document.getElementById('f-company').value = '';
+      contactShowAll = false;
+      toggleInputClearButtons();
+      updateContactScopeHint();
+      document.getElementById('f-company').focus();
+      openCompanyDropdown();
+    }
+
+    function renderCompanyDropdown() {
+      const dd = document.getElementById('company-dropdown');
+      if (state.contactsError) {
+        dd.innerHTML = `<div class="p-3 text-xs text-rose-600">無法讀取記憶清單（請確認已在 Supabase 建立 contacts 資料表）：${esc(state.contactsError)}</div>`;
+        return;
+      }
+      const q = norm(document.getElementById('f-company').value);
+      const companies = getCompanyDirectory();
+      const filtered = q ? companies.filter(c => c.normName.includes(q)) : companies;
+
+      if (companies.length === 0) {
+        dd.innerHTML = `<div class="p-3 text-xs text-slate-400">尚無記憶的公司，直接輸入並儲存任務後會自動記憶</div>`;
+        return;
+      }
+      if (filtered.length === 0) {
+        dd.innerHTML = `
+          <div class="p-3 text-xs text-slate-500 flex items-center justify-between gap-2">
+            <span>無符合關鍵字的記憶公司（儲存後會自動新增）</span>
+            <button type="button" onmousedown="event.preventDefault()" onclick="document.getElementById('f-company').value=''; onCompanyInput();" class="text-indigo-600 hover:underline shrink-0">看全部</button>
+          </div>`;
+        return;
+      }
+
+      dd.innerHTML = filtered.map(item => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-indigo-50/70 transition border-b border-slate-50 last:border-b-0">
+          <button type="button" data-company="${esc(item.name)}" onmousedown="event.preventDefault()" onclick="selectCompany(this.dataset.company)" class="flex-1 text-left min-w-0">
+            <div class="font-medium text-slate-900 truncate">${esc(item.name)}</div>
+            <div class="text-[11px] text-slate-400">${item.contactCount} 位記憶窗口</div>
+          </button>
+          <button type="button" data-company="${esc(item.name)}" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); openDeleteCompanyModal(this.dataset.company)" class="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs" title="刪除此記憶公司" aria-label="刪除此記憶公司">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function selectCompany(name) {
+      document.getElementById('f-company').value = name;
+      contactShowAll = false;
+      toggleInputClearButtons();
+      updateContactScopeHint();
+      closeCompanyDropdown();
+    }
+
+    function openContactDropdown() {
+      closeCompanyDropdown();
+      renderContactDropdown();
+      document.getElementById('contact-dropdown').classList.remove('hidden');
+    }
+
+    function toggleContactDropdown() {
+      const dd = document.getElementById('contact-dropdown');
+      if (dd.classList.contains('hidden')) {
+        document.getElementById('f-contact').focus();
+        openContactDropdown();
+      } else {
+        closeContactDropdown();
+      }
+    }
+
+    function onContactInput() {
+      toggleInputClearButtons();
+      openContactDropdown();
+    }
+
+    function clearContactInput() {
+      document.getElementById('f-contact').value = '';
+      toggleInputClearButtons();
+      document.getElementById('f-contact').focus();
+      openContactDropdown();
+    }
+
+    function toggleContactShowAll(showAll) {
+      contactShowAll = !!showAll;
+      updateContactScopeHint();
+      renderContactDropdown();
+      document.getElementById('contact-dropdown').classList.remove('hidden');
+    }
+
+    function renderContactDropdown() {
+      const dd = document.getElementById('contact-dropdown');
+      if (state.contactsError) {
+        dd.innerHTML = `<div class="p-3 text-xs text-rose-600">無法讀取記憶清單（請確認已在 Supabase 建立 contacts 資料表）：${esc(state.contactsError)}</div>`;
+        return;
+      }
+
+      const comp = document.getElementById('f-company').value.trim();
+      const compNorm = norm(comp);
+      const q = norm(document.getElementById('f-contact').value);
+      const allContacts = getAllContactsDeduped();
+
+      const useScope = !!compNorm && !contactShowAll;
+      const scopedList = useScope
+        ? allContacts.filter(c => norm(c.company) === compNorm)
+        : allContacts;
+
+      const filtered = q
+        ? scopedList.filter(c => norm(c.contact_info).includes(q) || (!useScope && norm(c.company).includes(q)))
+        : scopedList;
+
+      let headerHtml = '';
+      if (useScope) {
+        headerHtml = `
+          <div class="px-3 py-1.5 bg-indigo-50/70 border-b border-indigo-100 flex items-center justify-between gap-2 text-[11px] sticky top-0">
+            <span class="text-indigo-700 font-medium truncate">僅顯示「${esc(comp)}」的對應窗口</span>
+            ${allContacts.length > scopedList.length
+              ? `<button type="button" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); toggleContactShowAll(true)" class="text-indigo-600 hover:underline shrink-0 font-medium">顯示全部 (${allContacts.length})</button>`
+              : ''}
+          </div>`;
+      } else if (compNorm && contactShowAll) {
+        headerHtml = `
+          <div class="px-3 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-[11px] sticky top-0">
+            <span class="text-slate-600">顯示全部公司窗口</span>
+            <button type="button" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); toggleContactShowAll(false)" class="text-indigo-600 hover:underline shrink-0 font-medium">僅顯示「${esc(comp)}」</button>
+          </div>`;
+      }
+
+      let bodyHtml = '';
+      if (allContacts.length === 0) {
+        bodyHtml = `<div class="p-3 text-xs text-slate-400">尚無記憶的聯絡窗口，直接輸入並儲存任務後會自動記憶</div>`;
+      } else if (scopedList.length === 0 && useScope) {
+        bodyHtml = `
+          <div class="p-3 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+            <span>「${esc(comp)}」目前尚無記憶窗口，直接輸入儲存後會自動建立連動</span>
+            <button type="button" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); toggleContactShowAll(true)" class="text-indigo-600 hover:underline font-medium shrink-0">改從全部窗口選擇</button>
+          </div>`;
+      } else if (filtered.length === 0) {
+        bodyHtml = `
+          <div class="p-3 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+            <span>無符合「${esc(document.getElementById('f-contact').value.trim())}」的窗口（儲存後會自動新增）</span>
+            <button type="button" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); document.getElementById('f-contact').value=''; onContactInput();" class="text-indigo-600 hover:underline shrink-0">看清單</button>
+          </div>`;
+      } else {
+        bodyHtml = filtered.map(c => `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 hover:bg-indigo-50/70 transition border-b border-slate-50 last:border-b-0">
+            <button type="button" data-id="${esc(c.id)}" onmousedown="event.preventDefault()" onclick="selectContact(this.dataset.id)" class="flex-1 text-left min-w-0">
+              <div class="text-slate-900 break-all leading-snug">${esc(c.contact_info)}</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">${c.company ? `🏢 ${esc(c.company)}` : '未指定公司'}</div>
+            </button>
+            <button type="button" data-id="${esc(c.id)}" onmousedown="event.preventDefault()" onclick="event.stopPropagation(); openDeleteContactModal(this.dataset.id)" class="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 text-xs" title="刪除此聯絡窗口" aria-label="刪除此聯絡窗口">✕</button>
+          </div>
+        `).join('');
+      }
+
+      dd.innerHTML = headerHtml + bodyHtml;
+    }
+
+    function selectContact(contactId) {
+      const c = state.contacts.find(x => x.id === contactId);
+      if (!c) return;
+      document.getElementById('f-contact').value = c.contact_info || '';
+      const compEl = document.getElementById('f-company');
+      if (!compEl.value.trim() && c.company) {
+        compEl.value = c.company;
+        contactShowAll = false;
+      }
+      toggleInputClearButtons();
+      updateContactScopeHint();
+      closeContactDropdown();
+    }
+
+    // 點擊表單外部自動收起下拉選單（相容 Windows / macOS / iOS）
+    document.addEventListener('click', (e) => {
+      const compWrap = document.getElementById('company-field-wrap');
+      const contWrap = document.getElementById('contact-field-wrap');
+      if (compWrap && !compWrap.contains(e.target)) closeCompanyDropdown();
+      if (contWrap && !contWrap.contains(e.target)) closeContactDropdown();
+    });
+
+    // ================= 公司與聯絡窗口管理視窗 =================
+    function openDirectoryModal() {
+      closeAllDropdowns();
+      dirEditingId = null;
+      document.getElementById('dir-search').value = '';
+      renderDirectoryModal();
+      document.getElementById('directory-modal').classList.remove('hidden');
+    }
+
+    function closeDirectoryModal() {
+      dirEditingId = null;
+      document.getElementById('directory-modal').classList.add('hidden');
+      if (!document.getElementById('task-modal').classList.contains('hidden')) {
+        updateContactScopeHint();
+      }
+    }
+
+    function prefillDirCompany(companyName) {
+      document.getElementById('dir-add-company').value = companyName;
+      document.getElementById('dir-add-contact').value = '';
+      document.getElementById('dir-add-contact').focus();
+    }
+
+    async function submitDirAdd(e) {
+      e.preventDefault();
+      if (!sb || !state.user) return;
+      const comp = document.getElementById('dir-add-company').value.trim();
+      const cont = document.getElementById('dir-add-contact').value.trim();
+      if (!comp && !cont) {
+        alert('請至少輸入公司名稱或聯絡窗口。');
+        return;
+      }
+      const dup = state.contacts.some(c => norm(c.company) === norm(comp) && norm(c.contact_info) === norm(cont));
+      if (dup) {
+        alert('清單中已存在相同的公司與窗口紀錄。');
+        return;
+      }
+
+      const btn = document.getElementById('dir-add-btn');
+      btn.disabled = true; btn.textContent = '新增中...';
+      const { data, error } = await sb
+        .from('contacts')
+        .insert([{ user_id: state.user.id, company: comp, contact_info: cont }])
+        .select()
+        .single();
+      btn.disabled = false; btn.textContent = '＋ 加入';
+
+      if (error) {
+        alert('新增失敗：' + error.message);
+        return;
+      }
+      if (data) state.contacts.push(data);
+      state.contactsError = '';
+      document.getElementById('dir-add-contact').value = '';
+      markSyncedNow();
+      renderDirectoryModal();
+      updateContactScopeHint();
+    }
+
+    function startDirEdit(id) {
+      dirEditingId = id;
+      renderDirectoryModal();
+    }
+
+    function cancelDirEdit() {
+      dirEditingId = null;
+      renderDirectoryModal();
+    }
+
+    async function saveDirEdit(id) {
+      const row = state.contacts.find(x => x.id === id);
+      if (!row || !sb) return;
+
+      const newComp = document.getElementById(`dir-edit-comp-${id}`).value.trim();
+      const newCont = document.getElementById(`dir-edit-cont-${id}`).value.trim();
+      const syncEl = document.getElementById(`dir-edit-sync-${id}`);
+      const syncTasks = syncEl ? syncEl.checked : false;
+
+      if (!newComp && !newCont) {
+        alert('公司與聯絡窗口不能同時為空。');
+        return;
+      }
+      const dup = state.contacts.some(x => x.id !== id && norm(x.company) === norm(newComp) && norm(x.contact_info) === norm(newCont));
+      if (dup) {
+        alert('清單中已存在相同的公司與聯絡窗口。');
+        return;
+      }
+
+      const saveBtn = document.getElementById(`dir-edit-save-${id}`);
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '儲存中...'; }
+
+      const { data, error } = await sb
+        .from('contacts')
+        .update({ company: newComp, contact_info: newCont })
+        .eq('id', id)
+        .select()
+        .single();
+
+      if (error) {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '儲存'; }
+        alert('更新失敗：' + error.message);
+        return;
+      }
+
+      let tasksUpdated = false;
+      if (syncTasks) {
+        const affected = row.contact_info
+          ? findTasksUsingContact(row.company, row.contact_info)
+          : findTasksUsingCompany(row.company);
+        const taskPatch = {};
+        if (norm(newComp) !== norm(row.company)) taskPatch.company = newComp;
+        if (row.contact_info && norm(newCont) !== norm(row.contact_info)) taskPatch.contact_info = newCont;
+
+        if (affected.length > 0 && Object.keys(taskPatch).length > 0) {
+          const ids = affected.map(t => t.id);
+          const tRes = await sb.from('tasks').update(taskPatch).in('id', ids);
+          if (tRes.error) {
+            alert('窗口清單已更新，但同步更新相關任務失敗：' + tRes.error.message);
+          } else {
+            affected.forEach(t => Object.assign(t, taskPatch));
+            tasksUpdated = true;
+          }
+        }
+      }
+
+      // 連動目前開著的編輯視窗欄位
+      if (!document.getElementById('task-modal').classList.contains('hidden')) {
+        const fComp = document.getElementById('f-company');
+        const fCont = document.getElementById('f-contact');
+        const sameComp = norm(fComp.value) === norm(row.company);
+        const sameCont = row.contact_info && norm(fCont.value) === norm(row.contact_info);
+        if (sameComp && sameCont) {
+          fComp.value = newComp;
+          fCont.value = newCont;
+          if (state.editingOrig && norm(state.editingOrig.company) === norm(row.company) && norm(state.editingOrig.contact_info) === norm(row.contact_info)) {
+            state.editingOrig.company = newComp;
+            state.editingOrig.contact_info = newCont;
+          }
+        } else if (!row.contact_info && sameComp) {
+          fComp.value = newComp;
+          if (state.editingOrig && norm(state.editingOrig.company) === norm(row.company)) {
+            state.editingOrig.company = newComp;
+          }
+        }
+        toggleInputClearButtons();
+        updateContactScopeHint();
+      }
+
+      const idx = state.contacts.findIndex(x => x.id === id);
+      if (idx !== -1 && data) state.contacts[idx] = data;
+      dirEditingId = null;
+      markSyncedNow();
+      if (tasksUpdated) renderAll();
+      renderDirectoryModal();
+    }
+
+    function renderDirectoryModal() {
+      const errBanner = document.getElementById('dir-error-banner');
+      if (state.contactsError) {
+        errBanner.textContent = `無法讀取 contacts 資料表（請先於 Supabase 執行建表 SQL）：${state.contactsError}`;
+        errBanner.classList.remove('hidden');
+      } else {
+        errBanner.classList.add('hidden');
+      }
+
+      const container = document.getElementById('dir-list-container');
+      const q = norm(document.getElementById('dir-search').value);
+
+      const groups = new Map();
+      state.contacts.forEach(c => {
+        const comp = String(c.company || '').trim();
+        const cont = String(c.contact_info || '').trim();
+        if (q && !norm(comp).includes(q) && !norm(cont).includes(q)) return;
+        const key = comp ? `c::${norm(comp)}` : '__empty__';
+        if (!groups.has(key)) {
+          groups.set(key, { company: comp, isEmpty: !comp, rows: [] });
+        }
+        groups.get(key).rows.push(c);
+      });
+
+      const sortedGroups = Array.from(groups.values()).sort((a, b) => {
+        if (a.isEmpty !== b.isEmpty) return a.isEmpty ? 1 : -1;
+        return a.company.localeCompare(b.company, 'zh-Hant');
+      });
+
+      if (sortedGroups.length === 0) {
+        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">${q ? '沒有符合搜尋條件的公司或窗口' : '目前尚無記憶的公司或聯絡窗口'}</div>`;
+        return;
+      }
+
+      container.innerHTML = sortedGroups.map(g => {
+        const compTaskCount = g.isEmpty ? 0 : findTasksUsingCompany(g.company).length;
+        const contactRows = g.rows.filter(r => String(r.contact_info || '').trim() !== '');
+        const headerHtml = g.isEmpty
+          ? `<div class="px-3.5 py-2 bg-slate-100 border-b border-slate-200 font-bold text-slate-600 text-xs">未指定公司（${contactRows.length} 位窗口）</div>`
+          : `
+            <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-bold text-slate-900 truncate">🏢 ${esc(g.company)}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">${contactRows.length} 位窗口 · ${compTaskCount} 筆任務</span>
+              </div>
+              <div class="flex items-center gap-1.5 text-xs shrink-0">
+                <button type="button" data-company="${esc(g.company)}" onclick="prefillDirCompany(this.dataset.company)" class="px-2 py-1 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-600">＋加窗口</button>
+                <button type="button" data-company="${esc(g.company)}" onclick="openDeleteCompanyModal(this.dataset.company)" class="px-2 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600">刪除公司</button>
+              </div>
+            </div>`;
+
+        let rowsHtml = '';
+        if (contactRows.length === 0) {
+          rowsHtml = `<div class="px-3.5 py-2.5 text-xs text-slate-400">尚未設定此公司的聯絡窗口</div>`;
+        } else {
+          rowsHtml = contactRows.map(r => {
+            const useCount = findTasksUsingContact(r.company, r.contact_info).length;
+            if (dirEditingId === r.id) {
+              return `
+                <div class="p-3 bg-indigo-50/40 border-b border-slate-100 last:border-b-0 space-y-2">
+                  <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 text-xs">
+                    <input id="dir-edit-comp-${esc(r.id)}" type="text" value="${esc(r.company)}" class="sm:col-span-4 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" placeholder="所屬公司" />
+                    <input id="dir-edit-cont-${esc(r.id)}" type="text" value="${esc(r.contact_info)}" class="sm:col-span-8 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" placeholder="聯絡窗口（姓名 / Email）" />
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    ${useCount > 0 ? `
+                      <label class="flex items-center gap-1.5 text-slate-700 cursor-pointer select-none">
+                        <input id="dir-edit-sync-${esc(r.id)}" type="checkbox" checked class="rounded text-indigo-600" />
+                        <span>同步更新相關任務（${useCount} 筆）</span>
+                      </label>
+                    ` : '<span class="text-slate-400">目前無任務引用此窗口</span>'}
+                    <div class="flex items-center gap-1.5 ml-auto">
+                      <button type="button" onclick="cancelDirEdit()" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50">取消</button>
+                      <button type="button" id="dir-edit-save-${esc(r.id)}" data-id="${esc(r.id)}" onclick="saveDirEdit(this.dataset.id)" class="px-3 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-medium">儲存</button>
+                    </div>
+                  </div>
+                </div>`;
+            }
+            return `
+              <div class="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 last:border-b-0">
+                <div class="min-w-0 flex-1">
+                  <div class="text-slate-800 break-all">${esc(r.contact_info)}</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">${useCount > 0 ? `目前有 ${useCount} 筆任務使用` : '尚未被任務引用'}</div>
+                </div>
+                <div class="flex items-center gap-1.5 text-xs shrink-0">
+                  <button type="button" data-id="${esc(r.id)}" onclick="startDirEdit(this.dataset.id)" class="px-2 py-1 rounded border border-slate-200 bg-white hover:bg-slate-50 text-slate-600">編輯</button>
+                  <button type="button" data-id="${esc(r.id)}" onclick="openDeleteContactModal(this.dataset.id)" class="px-2 py-1 rounded border border-rose-200 bg-white hover:bg-rose-50 text-rose-600">刪除</button>
+                </div>
+              </div>`;
+          }).join('');
+        }
+
+        return `<div class="rounded-xl border border-slate-200 overflow-hidden bg-white">${headerHtml}${rowsHtml}</div>`;
+      }).join('');
+    }
+
+    // ================= 刪除確認視窗（支援連動清除任務欄位） =================
+    function openDeleteContactModal(contactId) {
+      const row = state.contacts.find(x => x.id === contactId);
+      if (!row) return;
+      const affectedTasks = findTasksUsingContact(row.company, row.contact_info);
+      pendingDirDelete = { type: 'contact', row, affectedTasks };
+
+      document.getElementById('dir-del-title').textContent = '刪除聯絡窗口';
+      document.getElementById('dir-del-desc').textContent = `確定要從記憶清單移除「${row.contact_info}」${row.company ? `（所屬：${row.company}）` : ''}嗎？`;
+
+      const otherInCompany = row.company
+        ? state.contacts.filter(x => x.id !== row.id && norm(x.company) === norm(row.company)).length
+        : 0;
+      const noteEl = document.getElementById('dir-del-note');
+      if (row.company && otherInCompany === 0) {
+        noteEl.textContent = `提示：這是「${row.company}」在清單中的最後一筆紀錄，刪除後該公司也會一併從公司快速選單移除。`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      const syncWrap = document.getElementById('dir-del-sync-wrap');
+      const syncChk = document.getElementById('dir-del-sync-tasks');
+      syncChk.checked = false;
+      if (affectedTasks.length > 0) {
+        document.getElementById('dir-del-sync-label').textContent =
+          `同時清除 ${affectedTasks.length} 筆相關任務中的「聯絡窗口」欄位（預覽、清單與 CSV 會同步更新）`;
+        syncWrap.classList.remove('hidden');
+      } else {
+        syncWrap.classList.add('hidden');
+      }
+
+      document.getElementById('dir-delete-modal').classList.remove('hidden');
+    }
+
+    function openDeleteCompanyModal(companyName) {
+      const rows = state.contacts.filter(x => norm(x.company) === norm(companyName));
+      if (rows.length === 0) return;
+      const contactCount = rows.filter(r => String(r.contact_info || '').trim() !== '').length;
+      const affectedTasks = findTasksUsingCompany(companyName);
+      pendingDirDelete = { type: 'company', companyName, rows, affectedTasks };
+
+      document.getElementById('dir-del-title').textContent = '刪除記憶公司 / 品牌';
+      document.getElementById('dir-del-desc').textContent = `確定要從記憶清單移除「${companyName}」嗎？`;
+
+      const noteEl = document.getElementById('dir-del-note');
+      if (contactCount > 0) {
+        noteEl.textContent = `連動影響：此公司底下有 ${contactCount} 筆已記憶的聯絡窗口，將一併從記憶清單中移除。`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      const syncWrap = document.getElementById('dir-del-sync-wrap');
+      const syncChk = document.getElementById('dir-del-sync-tasks');
+      syncChk.checked = false;
+      if (affectedTasks.length > 0) {
+        document.getElementById('dir-del-sync-label').textContent =
+          `同時清除 ${affectedTasks.length} 筆相關任務中的「所屬公司 / 品牌」欄位`;
+        syncWrap.classList.remove('hidden');
+      } else {
+        syncWrap.classList.add('hidden');
+      }
+
+      document.getElementById('dir-delete-modal').classList.remove('hidden');
+    }
+
+    function closeDirDeleteModal() {
+      pendingDirDelete = null;
+      document.getElementById('dir-delete-modal').classList.add('hidden');
+    }
+
+    async function confirmDirDelete() {
+      if (!pendingDirDelete || !sb) return;
+      const info = pendingDirDelete;
+      const alsoClearTasks = document.getElementById('dir-del-sync-tasks').checked;
+      const btn = document.getElementById('dir-del-confirm-btn');
+      btn.disabled = true; btn.textContent = '刪除中...';
+
+      try {
+        let tasksUpdated = false;
+        if (info.type === 'contact') {
+          const { error } = await sb.from('contacts').delete().eq('id', info.row.id);
+          if (error) { alert('刪除失敗：' + error.message); return; }
+          state.contacts = state.contacts.filter(x => x.id !== info.row.id);
+
+          if (alsoClearTasks && info.affectedTasks.length > 0) {
+            const ids = info.affectedTasks.map(t => t.id);
+            const tRes = await sb.from('tasks').update({ contact_info: '' }).in('id', ids);
+            if (tRes.error) {
+              alert('已從清單移除窗口，但清除相關任務欄位失敗：' + tRes.error.message);
+            } else {
+              info.affectedTasks.forEach(t => { t.contact_info = ''; });
+              tasksUpdated = true;
+            }
+          }
+
+          if (!document.getElementById('task-modal').classList.contains('hidden')) {
+            const fComp = document.getElementById('f-company');
+            const fCont = document.getElementById('f-contact');
+            const compMatches = !info.row.company || norm(fComp.value) === norm(info.row.company);
+            if (compMatches && norm(fCont.value) === norm(info.row.contact_info)) {
+              fCont.value = '';
+            }
+            toggleInputClearButtons();
+            updateContactScopeHint();
+            if (!document.getElementById('contact-dropdown').classList.contains('hidden')) renderContactDropdown();
+            if (!document.getElementById('company-dropdown').classList.contains('hidden')) renderCompanyDropdown();
+          }
+        } else if (info.type === 'company') {
+          const rowIds = info.rows.map(r => r.id);
+          const { error } = await sb.from('contacts').delete().in('id', rowIds);
+          if (error) { alert('刪除失敗：' + error.message); return; }
+          const idSet = new Set(rowIds);
+          state.contacts = state.contacts.filter(x => !idSet.has(x.id));
+
+          if (alsoClearTasks && info.affectedTasks.length > 0) {
+            const ids = info.affectedTasks.map(t => t.id);
+            const tRes = await sb.from('tasks').update({ company: '' }).in('id', ids);
+            if (tRes.error) {
+              alert('已從清單移除公司，但清除相關任務欄位失敗：' + tRes.error.message);
+            } else {
+              info.affectedTasks.forEach(t => { t.company = ''; });
+              tasksUpdated = true;
+            }
+          }
+
+          if (!document.getElementById('task-modal').classList.contains('hidden')) {
+            const fComp = document.getElementById('f-company');
+            if (norm(fComp.value) === norm(info.companyName)) {
+              fComp.value = '';
+              contactShowAll = false;
+            }
+            toggleInputClearButtons();
+            updateContactScopeHint();
+            if (!document.getElementById('company-dropdown').classList.contains('hidden')) renderCompanyDropdown();
+            if (!document.getElementById('contact-dropdown').classList.contains('hidden')) renderContactDropdown();
+          }
+        }
+
+        markSyncedNow();
+        if (tasksUpdated) renderAll();
+        if (!document.getElementById('directory-modal').classList.contains('hidden')) {
+          renderDirectoryModal();
+        }
+        closeDirDeleteModal();
+      } finally {
+        btn.disabled = false; btn.textContent = '確認刪除';
+      }
+    }
+
+    // 鍵盤 Esc 依圖層順序關閉
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
-      if (!document.getElementById('task-modal').classList.contains('hidden')) {
+      if (!document.getElementById('dir-delete-modal').classList.contains('hidden')) {
+        closeDirDeleteModal();
+      } else if (!document.getElementById('directory-modal').classList.contains('hidden')) {
+        closeDirectoryModal();
+      } else if (!document.getElementById('company-dropdown').classList.contains('hidden') || !document.getElementById('contact-dropdown').classList.contains('hidden')) {
+        closeAllDropdowns();
+      } else if (!document.getElementById('task-modal').classList.contains('hidden')) {
         closeTaskModal();
       } else if (!document.getElementById('preview-modal').classList.contains('hidden')) {
         closePreviewModal();
@@ -1421,9 +2263,11 @@
     function exportJSON() {
       const payload = {
         exported_at: new Date().toISOString(),
-        version: 2,
+        version: 3,
         total: state.tasks.length,
-        tasks: state.tasks
+        total_contacts: state.contacts.length,
+        tasks: state.tasks,
+        contacts: state.contacts
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -1448,6 +2292,9 @@
     function openTaskModal(taskId = null, presetDate = null, duplicateSource = null) {
       const form = document.getElementById('task-form');
       form.reset();
+      closeAllDropdowns();
+      contactShowAll = false;
+      state.editingOrig = null;
       document.getElementById('f-id').value = '';
       document.getElementById('delete-btn').classList.add('hidden');
       document.getElementById('modal-title').textContent = '新增任務';
@@ -1455,6 +2302,7 @@
       if (taskId) {
         const t = state.tasks.find(x => x.id === taskId);
         if (!t) return;
+        state.editingOrig = { company: t.company || '', contact_info: t.contact_info || '' };
         document.getElementById('modal-title').textContent = '編輯任務';
         document.getElementById('delete-btn').classList.remove('hidden');
         document.getElementById('f-id').value = t.id;
@@ -1497,10 +2345,14 @@
 
       toggleProductFields();
       toggleFinanceFields();
+      toggleInputClearButtons();
+      updateContactScopeHint();
       document.getElementById('task-modal').classList.remove('hidden');
     }
 
     function closeTaskModal() {
+      closeAllDropdowns();
+      state.editingOrig = null;
       document.getElementById('task-modal').classList.add('hidden');
     }
 
@@ -1531,15 +2383,25 @@
         notes: document.getElementById('f-notes').value.trim()
       };
 
+      const shouldRemember = !id
+        || norm(payload.company) !== norm(state.editingOrig?.company)
+        || norm(payload.contact_info) !== norm(state.editingOrig?.contact_info);
+
       const res = id
         ? await sb.from('tasks').update(payload).eq('id', id)
         : await sb.from('tasks').insert([payload]);
 
-      btn.disabled = false; btn.textContent = '儲存';
       if (res.error) {
+        btn.disabled = false; btn.textContent = '儲存';
         alert('儲存失敗：' + res.error.message);
         return;
       }
+
+      if (shouldRemember && (payload.company || payload.contact_info)) {
+        await ensureContactSaved(payload.company, payload.contact_info);
+      }
+
+      btn.disabled = false; btn.textContent = '儲存';
       closeTaskModal();
       await loadTasks(false);
     });
