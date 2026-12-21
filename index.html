@@ -130,47 +130,68 @@
         </div>
       </section>
 
-      <!-- 分頁 2：任務清單 -->
+     <!-- 分頁 2：任務清單 -->
       <section id="tab-list" class="hidden space-y-4">
-        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap gap-3 items-center">
-          <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、公司、窗口、備註..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
-          <select id="status-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-            <option value="all">全部狀態</option>
-            <option value="洽談中">洽談中</option>
-            <option value="待收貨">待收貨</option>
-            <option value="測試/撰稿中">測試/撰稿中</option>
-            <option value="廠商審稿">廠商審稿</option>
-            <option value="已上線">已上線</option>
-            <option value="已結案">已結案</option>
-          </select>
-          <select id="sort-select" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-            <option value="created_desc">排序：最新建立</option>
-            <option value="nearest_date">排序：最近節點優先</option>
-            <option value="publish_desc">排序：上線日（新到舊）</option>
-            <option value="amount_desc">排序：業配金額（高到低）</option>
-          </select>
-          <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-            <input id="sponsored-only" type="checkbox" onchange="renderList()" class="rounded text-indigo-600" />
-            <span>僅顯示業配</span>
-          </label>
-          <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-            <input id="unreturned-only" type="checkbox" onchange="renderList()" class="rounded text-rose-600" />
-            <span>僅顯示待歸還</span>
-          </label>
-          <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-            <input id="list-hide-closed" type="checkbox" onchange="toggleHideClosed(this.checked)" class="rounded text-indigo-600" />
-            <span>隱藏已結案</span>
-          </label>
-          <button onclick="exportJSON()" type="button" class="ml-auto text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium whitespace-nowrap">
-            💾 備份 JSON
-          </button>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex flex-wrap gap-3 items-center">
+            <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、公司、窗口、備註..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="status-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="all">全部狀態</option>
+              <option value="洽談中">洽談中</option>
+              <option value="待收貨">待收貨</option>
+              <option value="測試/撰稿中">測試/撰稿中</option>
+              <option value="廠商審稿">廠商審稿</option>
+              <option value="已上線">已上線</option>
+              <option value="已結案">已結案</option>
+            </select>
+            <select id="sort-select" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="created_desc">排序：最新建立</option>
+              <option value="nearest_date">排序：最近節點優先</option>
+              <option value="publish_desc">排序：上線日（新到舊）</option>
+              <option value="amount_desc">排序：業配金額（高到低）</option>
+            </select>
+            <button onclick="exportJSON()" type="button" class="sm:ml-auto text-xs px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium whitespace-nowrap">
+              💾 備份 JSON
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-x-3 gap-y-2 items-center pt-2 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="list-month-basis" onchange="renderList()" class="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white text-slate-700 font-medium">
+                <option value="any">月份基準：任一節點</option>
+                <option value="latest">月份基準：目前進度節點</option>
+                <option value="negotiate">月份基準：洽談日期</option>
+                <option value="receive">月份基準：收到產品</option>
+                <option value="draft">月份基準：初次交稿</option>
+                <option value="publish">月份基準：完成/上線日</option>
+                <option value="return">月份基準：產品歸還日</option>
+              </select>
+              <input id="list-month" type="month" onchange="renderList()" class="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white" />
+              <button type="button" onclick="setListThisMonth()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">本月</button>
+              <button type="button" onclick="clearListMonth()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">全部月份</button>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 sm:ml-auto">
+              <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
+                <input id="sponsored-only" type="checkbox" onchange="renderList()" class="rounded text-indigo-600" />
+                <span>僅顯示業配</span>
+              </label>
+              <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
+                <input id="unreturned-only" type="checkbox" onchange="renderList()" class="rounded text-rose-600" />
+                <span>僅顯示待歸還</span>
+              </label>
+              <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
+                <input id="list-hide-closed" type="checkbox" onchange="toggleHideClosed(this.checked)" class="rounded text-indigo-600" />
+                <span>隱藏已結案</span>
+              </label>
+            </div>
+          </div>
+          <div id="list-filter-summary" class="text-xs text-slate-500 hidden"></div>
         </div>
         <div id="task-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </section>
 
       <!-- 分頁 3：業配財務 -->
       <section id="tab-finance" class="hidden space-y-4">
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-2.5">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
               <select id="finance-basis" onchange="renderFinance()" class="px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white font-medium text-slate-700">
@@ -178,8 +199,8 @@
                 <option value="payment">依預計入帳日統計</option>
               </select>
               <input id="finance-month" type="month" onchange="renderFinance()" class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg" />
-              <button onclick="setFinanceThisMonth()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">本月</button>
-              <button onclick="document.getElementById('finance-month').value=''; renderFinance();" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">顯示全部</button>
+              <button type="button" onclick="setFinanceThisMonth()" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-medium">本月</button>
+              <button type="button" onclick="document.getElementById('finance-month').value=''; renderFinance();" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200">全部月份</button>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="exportCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium px-3.5 py-1.5 rounded-lg flex items-center gap-1">
@@ -189,6 +210,13 @@
                 <span>💾</span><span>完整備份 JSON</span>
               </button>
             </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <div class="relative flex-1 min-w-[220px]">
+              <input id="finance-search" type="text" oninput="onFinanceSearchInput()" placeholder="篩選廠商或工作內容關鍵字（例如：微星、ASUS、路由器）..." class="w-full pl-3 pr-8 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+              <button type="button" id="finance-search-clear" onclick="clearFinanceSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清除關鍵字" aria-label="清除關鍵字">✕</button>
+            </div>
+            <span id="finance-filter-count" class="text-xs text-slate-500 whitespace-nowrap"></span>
           </div>
           <p id="finance-basis-note" class="text-xs text-slate-500 hidden"></p>
         </div>
@@ -2065,24 +2093,79 @@
     });
 
     // ================= 任務清單 =================
+    // ================= 任務清單 =================
+    function setListThisMonth() {
+      const now = getToday();
+      document.getElementById('list-month').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
+      renderList();
+    }
+
+    function clearListMonth() {
+      document.getElementById('list-month').value = '';
+      renderList();
+    }
+
+    function matchesListMonth(t, monthVal, basis) {
+      if (!monthVal) return true;
+      if (basis === 'latest') {
+        const ev = getLatestTaskEvent(t);
+        return !!(ev && ev.date && ev.date.startsWith(monthVal));
+      }
+      if (basis === 'negotiate') return !!(t.negotiate_date && t.negotiate_date.startsWith(monthVal));
+      if (basis === 'receive') return !!(t.receive_date && t.receive_date.startsWith(monthVal));
+      if (basis === 'draft') return !!(t.draft_date && t.draft_date.startsWith(monthVal));
+      if (basis === 'publish') return !!(t.publish_date && t.publish_date.startsWith(monthVal));
+      if (basis === 'return') return !!(t.return_date && t.return_date.startsWith(monthVal));
+
+      const dates = [t.negotiate_date, t.receive_date, t.draft_date, t.publish_date, t.return_date].filter(Boolean);
+      if (dates.length === 0) {
+        if (!t.created_at) return false;
+        const d = new Date(t.created_at);
+        return !Number.isNaN(d.getTime()) && formatDate(d).startsWith(monthVal);
+      }
+      return dates.some(d => d.startsWith(monthVal));
+    }
+
     function renderList() {
       const q = document.getElementById('search-input').value.trim().toLowerCase();
       const st = document.getElementById('status-filter').value;
       const sortBy = document.getElementById('sort-select').value;
       const sponsoredOnly = document.getElementById('sponsored-only').checked;
       const unreturnedOnly = document.getElementById('unreturned-only').checked;
+      const monthVal = document.getElementById('list-month')?.value || '';
+      const monthBasis = document.getElementById('list-month-basis')?.value || 'any';
 
       const filtered = state.tasks.filter(t => {
         if (state.hideClosed && st !== '已結案' && t.status === '已結案') return false;
         if (st !== 'all' && t.status !== st) return false;
         if (sponsoredOnly && !t.is_sponsored) return false;
         if (unreturnedOnly && !(t.product_type === '借測品' && !t.is_returned)) return false;
+        if (!matchesListMonth(t, monthVal, monthBasis)) return false;
         if (q) {
-          const hay = `${t.title} ${t.company} ${t.contact_info} ${t.notes}`.toLowerCase();
+          const hay = `${t.title || ''} ${t.company || ''} ${t.contact_info || ''} ${t.notes || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
+
+      const summaryEl = document.getElementById('list-filter-summary');
+      if (summaryEl) {
+        if (monthVal) {
+          const basisLabels = {
+            any: '任一節點（無節點時依建立日）',
+            latest: '目前進度節點',
+            negotiate: '洽談日期',
+            receive: '收到產品',
+            draft: '初次交稿',
+            publish: '完成/上線日',
+            return: '產品歸還日'
+          };
+          summaryEl.textContent = `※ 目前篩選：${monthVal}｜基準：${basisLabels[monthBasis] || '任一節點'}｜符合 ${filtered.length} 筆`;
+          summaryEl.classList.remove('hidden');
+        } else {
+          summaryEl.classList.add('hidden');
+        }
+      }
 
       filtered.sort((a, b) => {
         if (sortBy === 'nearest_date') {
@@ -2155,33 +2238,66 @@
       if (shouldRender) renderFinance();
     }
 
+    function onFinanceSearchInput() {
+      const q = document.getElementById('finance-search').value;
+      document.getElementById('finance-search-clear').classList.toggle('hidden', !q);
+      renderFinance();
+    }
+
+    function clearFinanceSearch() {
+      const el = document.getElementById('finance-search');
+      el.value = '';
+      document.getElementById('finance-search-clear').classList.add('hidden');
+      renderFinance();
+      el.focus();
+    }
+
     function getFilteredFinanceTasks() {
       const m = document.getElementById('finance-month').value;
       const basis = document.getElementById('finance-basis').value;
+      const q = (document.getElementById('finance-search')?.value || '').trim().toLowerCase();
       return state.tasks.filter(t => {
         if (!t.is_sponsored) return false;
-        if (!m) return true;
-        if (basis === 'payment') {
-          return !!(t.expected_payment_date && t.expected_payment_date.startsWith(m));
+        if (m) {
+          if (basis === 'payment') {
+            if (!(t.expected_payment_date && t.expected_payment_date.startsWith(m))) return false;
+          } else {
+            const refDate = t.publish_date || t.expected_payment_date || (t.created_at || '').slice(0, 10);
+            if (!refDate.startsWith(m)) return false;
+          }
         }
-        const refDate = t.publish_date || t.expected_payment_date || (t.created_at || '').slice(0, 10);
-        return refDate.startsWith(m);
+        if (q) {
+          const hay = `${t.title || ''} ${t.company || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
       });
     }
 
     function renderFinance() {
       const m = document.getElementById('finance-month').value;
       const basis = document.getElementById('finance-basis').value;
+      const qRaw = (document.getElementById('finance-search')?.value || '').trim();
+      const q = qRaw.toLowerCase();
       const list = getFilteredFinanceTasks();
 
       document.getElementById('th-publish').className = `px-4 py-3 ${basis === 'publish' ? 'text-indigo-700 font-bold' : ''}`;
       document.getElementById('th-payment').className = `px-4 py-3 ${basis === 'payment' ? 'text-indigo-700 font-bold' : ''}`;
 
+      const countEl = document.getElementById('finance-filter-count');
+      if (countEl) {
+        countEl.textContent = qRaw ? `符合 ${list.length} 筆（關鍵字：${qRaw}）` : `共 ${list.length} 筆`;
+      }
+
       const noteEl = document.getElementById('finance-basis-note');
       if (basis === 'payment' && m) {
-        const missing = state.tasks.filter(t => t.is_sponsored && !t.expected_payment_date).length;
+        const missing = state.tasks.filter(t => {
+          if (!t.is_sponsored || t.expected_payment_date) return false;
+          if (!q) return true;
+          return `${t.title || ''} ${t.company || ''}`.toLowerCase().includes(q);
+        }).length;
         if (missing > 0) {
-          noteEl.textContent = `※ 目前依「預計入帳日」統計；另有 ${missing} 筆業配尚未設定預計入帳日（點「顯示全部」可查看）。`;
+          noteEl.textContent = `※ 目前依「預計入帳日」統計；另有 ${missing} 筆業配尚未設定預計入帳日（點「全部月份」可查看）。`;
           noteEl.classList.remove('hidden');
         } else {
           noteEl.classList.add('hidden');
@@ -2234,6 +2350,9 @@
       const basis = document.getElementById('finance-basis').value;
       const basisLabel = basis === 'payment' ? '依入帳日' : '依上線日';
       const monthLabel = document.getElementById('finance-month').value || '全部';
+      const qRaw = (document.getElementById('finance-search')?.value || '').trim();
+      const qSafe = qRaw.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 20);
+      const fileTag = qSafe ? `${basisLabel}_${monthLabel}_${qSafe}` : `${basisLabel}_${monthLabel}`;
 
       const headers = [
         '工作內容', '所屬公司', '進度狀態', '產品性質', '借測是否歸還',
@@ -2255,7 +2374,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `業配報表_${basisLabel}_${monthLabel}.csv`;
+      a.download = `業配報表_${fileTag}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     }
