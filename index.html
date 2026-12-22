@@ -134,7 +134,13 @@
       <!-- 分頁 2：任務清單 -->
       <section id="tab-list" class="hidden space-y-4">
         <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
-          <div class="flex flex-wrap gap-3 items-center">
+          <div class="flex flex-wrap gap-2.5 items-center">
+            <!-- 進行中 / 單獨查看已結案切換鍵 -->
+            <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl shrink-0">
+              <button type="button" id="list-mode-active" onclick="setListViewMode('active')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">進行中 (0)</button>
+              <button type="button" id="list-mode-closed" onclick="setListViewMode('closed')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">已結案 (0)</button>
+            </div>
+
             <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、公司、窗口、備註..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
             <select id="source-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
               <option value="all">全部來源</option>
@@ -143,19 +149,19 @@
               <option value="organic">✍️ 自發撰寫</option>
               <option value="self_purchase">🛍️ 自購品</option>
             </select>
-            <select id="status-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-              <option value="all">全部狀態</option>
+            <select id="status-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white disabled:bg-slate-100 disabled:text-slate-400">
+              <option value="all">全部進度</option>
               <option value="企劃中">企劃中</option>
               <option value="洽談中">洽談中</option>
               <option value="待收貨">待收貨</option>
               <option value="測試/撰稿中">測試/撰稿中</option>
               <option value="廠商審稿">廠商審稿</option>
               <option value="已上線">已上線</option>
-              <option value="已結案">已結案</option>
             </select>
             <select id="sort-select" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="progress_nearest">排序：最新進度＋最近日期</option>
+              <option value="nearest_date">排序：最接近今天（不分進度）</option>
               <option value="created_desc">排序：最新建立</option>
-              <option value="nearest_date">排序：最近節點優先</option>
               <option value="publish_desc">排序：上線日（新到舊）</option>
               <option value="amount_desc">排序：業配金額（高到低）</option>
             </select>
@@ -163,6 +169,7 @@
               💾 備份 JSON
             </button>
           </div>
+
           <div class="flex flex-wrap gap-x-3 gap-y-2 items-center pt-2 border-t border-slate-100">
             <div class="flex flex-wrap items-center gap-2">
               <select id="list-month-basis" onchange="renderList()" class="px-2.5 py-1.5 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white text-slate-700 font-medium">
@@ -184,15 +191,12 @@
                 <input id="unreturned-only" type="checkbox" onchange="renderList()" class="rounded text-rose-600" />
                 <span>僅顯示待歸還</span>
               </label>
-              <label class="flex items-center gap-1.5 text-sm cursor-pointer select-none">
-                <input id="list-hide-closed" type="checkbox" onchange="toggleHideClosed(this.checked)" class="rounded text-indigo-600" />
-                <span>隱藏已結案</span>
-              </label>
             </div>
           </div>
           <div id="list-filter-summary" class="text-xs text-slate-500 hidden"></div>
         </div>
-        <div id="task-list-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+        <div id="task-list-container" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden"></div>
       </section>
 
       <!-- 分頁 3：業配財務 -->
@@ -2238,6 +2242,45 @@
     });
 
     // ================= 任務清單 =================
+    let listViewMode = 'active'; // 'active'（預設隱藏已結案） | 'closed'（單獨顯示已結案）
+
+    function setListViewMode(mode) {
+      listViewMode = mode === 'closed' ? 'closed' : 'active';
+      const statusEl = document.getElementById('status-filter');
+      if (statusEl) {
+        if (listViewMode === 'closed') {
+          statusEl.value = 'all';
+          statusEl.disabled = true;
+        } else {
+          statusEl.disabled = false;
+        }
+      }
+      renderList();
+    }
+
+    function updateListModeButtons() {
+      const activeCount = state.tasks.filter(t => t.status !== '已結案').length;
+      const closedCount = state.tasks.length - activeCount;
+      const btnActive = document.getElementById('list-mode-active');
+      const btnClosed = document.getElementById('list-mode-closed');
+      if (btnActive) {
+        btnActive.textContent = `進行中 (${activeCount})`;
+        btnActive.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+          listViewMode === 'active'
+            ? 'bg-white text-indigo-600 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900'
+        }`;
+      }
+      if (btnClosed) {
+        btnClosed.textContent = `已結案 (${closedCount})`;
+        btnClosed.className = `px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition ${
+          listViewMode === 'closed'
+            ? 'bg-white text-slate-900 shadow-sm'
+            : 'text-slate-600 hover:text-slate-900'
+        }`;
+      }
+    }
+
     function setListThisMonth() {
       const now = getToday();
       document.getElementById('list-month').value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}`;
@@ -2272,10 +2315,50 @@
       return dates.some(d => d.startsWith(monthVal));
     }
 
+    function getActiveProgressRank(status) {
+      if (status === '已結案') return -1;
+      return STATUS_RANK[status] ?? 0;
+    }
+
+    function compareByClosestDate(a, b) {
+      const evA = getLatestTaskEvent(a);
+      const evB = getLatestTaskEvent(b);
+      const dA = evA && evA.date ? diffDays(evA.date) : null;
+      const dB = evB && evB.date ? diffDays(evB.date) : null;
+      if (dA === null && dB === null) return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+      if (dA === null) return 1;
+      if (dB === null) return -1;
+      const absDiff = Math.abs(dA) - Math.abs(dB);
+      if (absDiff !== 0) return absDiff;
+      // 距離相同時，未來／今天優先於過去
+      if (dA !== dB) return dB - dA;
+      return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+    }
+
+    function formatListRelativeDay(t, ev) {
+      if (!ev || !ev.date) return '';
+      const d = diffDays(ev.date);
+      if (d === null) return '';
+      const rank = STATUS_RANK[t.status] ?? 0;
+      const isOverdue = d < 0 && t.status !== '已結案' && (
+        (ev.type === 'receive' && rank < 2) ||
+        (ev.type === 'draft' && rank < 3) ||
+        (ev.type === 'publish' && rank < 4) ||
+        (ev.type === 'return' && !t.is_returned)
+      );
+      if (isOverdue) return `<span class="text-[11px] font-bold text-rose-600 whitespace-nowrap">逾期${Math.abs(d)}天</span>`;
+      if (d === 0) return `<span class="text-[11px] font-bold text-indigo-600 whitespace-nowrap">今天</span>`;
+      if (d === 1) return `<span class="text-[11px] font-medium text-amber-600 whitespace-nowrap">明天</span>`;
+      if (d > 1) return `<span class="text-[11px] text-slate-500 whitespace-nowrap">${d}天後</span>`;
+      if (d === -1) return `<span class="text-[11px] text-slate-400 whitespace-nowrap">昨天</span>`;
+      return `<span class="text-[11px] text-slate-400 whitespace-nowrap">${Math.abs(d)}天前</span>`;
+    }
+
     function renderList() {
+      updateListModeButtons();
       const q = document.getElementById('search-input').value.trim().toLowerCase();
       const source = document.getElementById('source-filter').value;
-      const st = document.getElementById('status-filter').value;
+      const st = listViewMode === 'closed' ? 'all' : document.getElementById('status-filter').value;
       const sortBy = document.getElementById('sort-select').value;
       const unreturnedOnly = document.getElementById('unreturned-only').checked;
       const monthVal = document.getElementById('list-month')?.value || '';
@@ -2283,7 +2366,11 @@
 
       const filtered = state.tasks.filter(t => {
         const org = isOrganic(t);
-        if (state.hideClosed && st !== '已結案' && t.status === '已結案') return false;
+        if (listViewMode === 'closed') {
+          if (t.status !== '已結案') return false;
+        } else {
+          if (t.status === '已結案') return false;
+        }
         if (st !== 'all' && t.status !== st) return false;
         if (source === 'sponsored' && !(!org && t.is_sponsored)) return false;
         if (source === 'collab_unpaid' && !(!org && !t.is_sponsored)) return false;
@@ -2300,6 +2387,8 @@
 
       const summaryEl = document.getElementById('list-filter-summary');
       if (summaryEl) {
+        const parts = [];
+        if (listViewMode === 'closed') parts.push('僅顯示已結案任務');
         if (monthVal) {
           const basisLabels = {
             any: '任一節點（無節點時依建立日）',
@@ -2311,7 +2400,10 @@
             publish: '完成/上線日',
             return: '產品歸還日'
           };
-          summaryEl.textContent = `※ 目前篩選：${monthVal}｜基準：${basisLabels[monthBasis] || '任一節點'}｜符合 ${filtered.length} 筆`;
+          parts.push(`月份：${monthVal}（${basisLabels[monthBasis] || '任一節點'}）`);
+        }
+        if (parts.length > 0) {
+          summaryEl.textContent = `※ ${parts.join('｜')}｜共 ${filtered.length} 筆`;
           summaryEl.classList.remove('hidden');
         } else {
           summaryEl.classList.add('hidden');
@@ -2319,10 +2411,13 @@
       }
 
       filtered.sort((a, b) => {
+        if (sortBy === 'progress_nearest') {
+          const rankDiff = getActiveProgressRank(b.status) - getActiveProgressRank(a.status);
+          if (rankDiff !== 0) return rankDiff;
+          return compareByClosestDate(a, b);
+        }
         if (sortBy === 'nearest_date') {
-          const da = getLatestTaskEvent(a)?.date || '9999-99-99';
-          const db = getLatestTaskEvent(b)?.date || '9999-99-99';
-          return da.localeCompare(db);
+          return compareByClosestDate(a, b);
         }
         if (sortBy === 'publish_desc') {
           const pa = a.publish_date || '';
@@ -2342,68 +2437,87 @@
 
       const container = document.getElementById('task-list-container');
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400">沒有符合條件的任務</div>`;
+        const emptyMsg = listViewMode === 'closed'
+          ? '目前沒有符合條件的已結案任務'
+          : '目前沒有符合條件的進行中任務';
+        container.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">${emptyMsg}</div>`;
         return;
       }
 
-      container.innerHTML = filtered.map(t => {
+      const headerHtml = `
+        <div class="hidden lg:flex items-center gap-4 px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 text-xs font-medium text-slate-500">
+          <div class="w-[88px] shrink-0 text-center">進度</div>
+          <div class="flex-1 min-w-0">工作內容 / 品牌與備註</div>
+          <div class="w-52 shrink-0 text-right">最新進度日期</div>
+          <div class="w-52 shrink-0 text-right">金額 / 屬性</div>
+          <div class="w-24 shrink-0 text-right">操作</div>
+        </div>
+      `;
+
+      const rowsHtml = filtered.map(t => {
         const org = isOrganic(t);
-        const dates = [
-          t.negotiate_date
-            ? (org
-              ? `<span class="text-teal-700 bg-teal-50 px-2 py-0.5 rounded">💡 企劃 ${t.negotiate_date}</span>`
-              : `<span class="text-purple-700 bg-purple-50 px-2 py-0.5 rounded">💬 洽談 ${t.negotiate_date}</span>`)
-            : '',
-          t.receive_date ? `<span class="text-blue-700 bg-blue-50 px-2 py-0.5 rounded">📦 收貨 ${t.receive_date}</span>` : '',
-          t.draft_date ? `<span class="text-amber-800 bg-amber-50 px-2 py-0.5 rounded">✍️ ${org ? '完稿' : '初稿'} ${t.draft_date}</span>` : '',
-          t.publish_date ? `<span class="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">🚀 上線 ${t.publish_date}</span>` : '',
-          (!org && t.return_date) ? `<span class="${t.is_returned ? 'text-slate-400 bg-slate-100 line-through' : 'text-rose-700 bg-rose-50'} px-2 py-0.5 rounded">↩️ 歸還 ${t.return_date}</span>` : ''
-        ].filter(Boolean).join('');
+        const latestEv = getLatestTaskEvent(t);
+        const relHtml = latestEv ? formatListRelativeDay(t, latestEv) : '';
+        const dateBlockHtml = latestEv
+          ? `
+            <div class="flex items-center lg:justify-end gap-1.5 flex-wrap">
+              <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded ${latestEv.badge}">
+                <span>${latestEv.label}</span>
+                <span class="tabular-nums">${latestEv.date}</span>
+              </span>
+              ${relHtml}
+            </div>`
+          : `<span class="text-xs text-slate-400">未設定日期</span>`;
 
-        const safeLink = t.external_link && /^https?:\/\//i.test(t.external_link)
-          ? `<a href="${esc(t.external_link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs">🔗 連結</a>` : '';
-        const locateBtn = getLatestTaskEvent(t)
-          ? `<button type="button" onclick="event.stopPropagation(); locateOnCalendar('${esc(t.id)}')" class="text-slate-500 hover:text-indigo-600 text-xs">📅 定位</button>` : '';
-
-        const leftTags = [];
+        const metaTags = [];
         if (org) {
-          leftTags.push(`<span class="font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded">✍️ 自發撰寫</span>`);
+          metaTags.push(`<span class="text-[11px] font-medium text-teal-700 bg-teal-50 px-2 py-0.5 rounded">✍️ 自發</span>`);
         } else if (t.is_sponsored) {
-          leftTags.push(`<span class="font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">💰 NT$ ${Number(t.amount || 0).toLocaleString()} (${esc(t.payment_status)})</span>`);
+          metaTags.push(`<span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded tabular-nums">💰 NT$ ${Number(t.amount || 0).toLocaleString()} <span class="font-normal">(${esc(t.payment_status)})</span></span>`);
         } else {
-          leftTags.push(`<span class="text-slate-400">非業配合作</span>`);
+          metaTags.push(`<span class="text-[11px] text-slate-400">非業配</span>`);
         }
 
         if (t.product_type === '自購品') {
           const cost = Number(t.purchase_cost || 0);
-          leftTags.push(`<span class="px-2 py-0.5 rounded bg-orange-50 text-orange-700 font-medium">${cost > 0 ? `🛍️ 自購 NT$ ${cost.toLocaleString()}` : '🛍️ 自購品'}</span>`);
-        } else if (!org && t.product_type === '借測品') {
-          leftTags.push(`<span class="px-2 py-0.5 rounded ${t.is_returned ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700 font-medium'}">${t.is_returned ? '借測已還' : '借測待還'}</span>`);
+          metaTags.push(`<span class="text-[11px] px-2 py-0.5 rounded bg-orange-50 text-orange-700 font-medium tabular-nums">${cost > 0 ? `🛍️ NT$ ${cost.toLocaleString()}` : '🛍️ 自購品'}</span>`);
+        } else if (!org && t.product_type === '借測品' && !t.is_returned) {
+          metaTags.push(`<span class="text-[11px] px-2 py-0.5 rounded bg-rose-100 text-rose-700 font-medium">借測待還</span>`);
+        } else if (!org && t.product_type === '借測品' && t.is_returned) {
+          metaTags.push(`<span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-500">已歸還</span>`);
         }
 
-        const subLine = org
-          ? esc(t.company || '未填寫品牌')
-          : `${esc(t.company || '未填寫公司')}${t.contact_info ? ` · ${esc(t.contact_info)}` : ''}`;
+        const safeLink = t.external_link && /^https?:\/\//i.test(t.external_link)
+          ? `<a href="${esc(t.external_link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs" title="開啟外部連結">🔗</a>` : '';
+        const locateBtn = latestEv
+          ? `<button type="button" onclick="event.stopPropagation(); locateOnCalendar('${esc(t.id)}')" class="text-slate-500 hover:text-indigo-600 text-xs whitespace-nowrap" title="定位到月曆">📅 定位</button>` : '';
 
         return `
-          <div onclick="openPreviewModal('${esc(t.id)}')" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 hover:border-indigo-300 cursor-pointer transition flex flex-col justify-between gap-3">
-            <div>
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <h4 class="font-bold text-slate-900 break-words">${esc(t.title)}</h4>
-                  <p class="text-xs text-slate-500 mt-0.5 break-words">${subLine}</p>
+          <div onclick="openPreviewModal('${esc(t.id)}')" class="px-4 py-3 hover:bg-indigo-50/40 cursor-pointer transition flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
+            <div class="flex items-start lg:items-center gap-3 lg:gap-4 flex-1 min-w-0">
+              <span class="shrink-0 w-[88px] text-center text-xs px-2 py-1 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <h4 class="font-bold text-slate-900 text-sm sm:text-[15px] break-words">${esc(t.title)}</h4>
+                  <span class="text-xs text-slate-500 break-words">${esc(t.company || (org ? '未填寫品牌' : '未填寫公司'))}</span>
                 </div>
-                <span class="shrink-0 text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span>
+                ${t.notes ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${esc(t.notes)}</p>` : ''}
               </div>
-              <div class="flex flex-wrap gap-1.5 mt-3 text-xs">${dates || '<span class="text-slate-400">尚未設定日期節點</span>'}</div>
-              ${t.notes ? `<p class="text-xs text-slate-600 mt-2.5 line-clamp-2">${esc(t.notes)}</p>` : ''}
             </div>
-            <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex flex-wrap items-center gap-2">${leftTags.join('')}</div>
-              <div class="flex items-center gap-3 shrink-0">${locateBtn}${safeLink}</div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 lg:contents">
+              <div class="lg:w-52 shrink-0">${dateBlockHtml}</div>
+              <div class="lg:w-52 shrink-0 flex flex-wrap lg:justify-end items-center gap-1.5">${metaTags.join('')}</div>
+              <div class="lg:w-24 shrink-0 flex items-center justify-end gap-2.5 ml-auto lg:ml-0">
+                ${locateBtn}
+                ${safeLink}
+                <span class="text-slate-300 text-sm hidden sm:inline">›</span>
+              </div>
             </div>
           </div>`;
       }).join('');
+
+      container.innerHTML = `${headerHtml}<div class="divide-y divide-slate-100">${rowsHtml}</div>`;
     }
 
     // ================= 業配財務統計與自購花費參考（CSV / JSON） =================
