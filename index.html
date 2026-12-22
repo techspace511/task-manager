@@ -278,11 +278,17 @@
           <div class="px-4 py-3 bg-orange-50/60 border-b border-orange-100 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-orange-900">🛍️ 自購品花費明細（成本參考，不計入業配收入）</h3>
-              <p class="text-[11px] text-orange-700/80 mt-0.5">※ 依收貨日／企劃日／上線日歸類月份，同樣套用上方關鍵字篩選</p>
+              <p id="purchase-basis-note" class="text-[11px] text-orange-700/80 mt-0.5">※ 優先依「上線日」歸類月份（未填時改採收貨／企劃日），同樣套用上方關鍵字篩選</p>
             </div>
-            <button type="button" onclick="exportPurchaseCSV()" class="text-xs px-3 py-1.5 rounded-lg border border-orange-300 bg-white hover:bg-orange-50 text-orange-800 font-medium">
-              ⬇ 匯出自購 CSV
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="purchase-basis" onchange="renderFinance()" class="text-xs px-2.5 py-1.5 rounded-lg border border-orange-300 bg-white text-orange-900 font-medium">
+                <option value="publish">歸類：依上線日優先</option>
+                <option value="receive">歸類：依收貨 / 企劃日</option>
+              </select>
+              <button type="button" onclick="exportPurchaseCSV()" class="text-xs px-3 py-1.5 rounded-lg border border-orange-300 bg-white hover:bg-orange-50 text-orange-800 font-medium">
+                ⬇ 匯出自購 CSV
+              </button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
@@ -290,8 +296,8 @@
                 <tr>
                   <th class="px-4 py-3">工作內容 / 品牌</th>
                   <th class="px-4 py-3">案件類型</th>
-                  <th class="px-4 py-3">收貨 / 企劃日</th>
-                  <th class="px-4 py-3">上線日</th>
+                  <th id="th-p-receive" class="px-4 py-3">收貨 / 企劃日</th>
+                  <th id="th-p-publish" class="px-4 py-3 text-orange-700 font-bold">上線日</th>
                   <th class="px-4 py-3 text-right">購入金額</th>
                 </tr>
               </thead>
@@ -2565,12 +2571,16 @@
 
     function getFilteredPurchaseTasks() {
       const m = document.getElementById('finance-month').value;
+      const pBasis = document.getElementById('purchase-basis')?.value || 'publish';
       const q = (document.getElementById('finance-search')?.value || '').trim().toLowerCase();
       return state.tasks.filter(t => {
         if (t.product_type !== '自購品') return false;
         if (m) {
-          const fallbackCreated = t.created_at ? formatDate(new Date(t.created_at)) : '';
-          const refDate = t.receive_date || t.negotiate_date || t.publish_date || fallbackCreated;
+          const createdD = t.created_at ? new Date(t.created_at) : null;
+          const fallbackCreated = createdD && !Number.isNaN(createdD.getTime()) ? formatDate(createdD) : '';
+          const refDate = pBasis === 'receive'
+            ? (t.receive_date || t.negotiate_date || t.publish_date || fallbackCreated)
+            : (t.publish_date || t.receive_date || t.negotiate_date || fallbackCreated);
           if (!refDate || !refDate.startsWith(m)) return false;
         }
         if (q) {
@@ -2584,6 +2594,7 @@
     function renderFinance() {
       const m = document.getElementById('finance-month').value;
       const basis = document.getElementById('finance-basis').value;
+      const pBasis = document.getElementById('purchase-basis')?.value || 'publish';
       const qRaw = (document.getElementById('finance-search')?.value || '').trim();
       const q = qRaw.toLowerCase();
       const list = getFilteredFinanceTasks();
@@ -2591,6 +2602,18 @@
 
       document.getElementById('th-publish').className = `px-4 py-3 ${basis === 'publish' ? 'text-indigo-700 font-bold' : ''}`;
       document.getElementById('th-payment').className = `px-4 py-3 ${basis === 'payment' ? 'text-indigo-700 font-bold' : ''}`;
+
+      const thPRec = document.getElementById('th-p-receive');
+      const thPPub = document.getElementById('th-p-publish');
+      if (thPRec) thPRec.className = `px-4 py-3 ${pBasis === 'receive' ? 'text-orange-700 font-bold' : ''}`;
+      if (thPPub) thPPub.className = `px-4 py-3 ${pBasis === 'publish' ? 'text-orange-700 font-bold' : ''}`;
+
+      const pNoteEl = document.getElementById('purchase-basis-note');
+      if (pNoteEl) {
+        pNoteEl.textContent = pBasis === 'receive'
+          ? '※ 優先依「收貨／企劃日」歸類月份（未填時改採上線日），同樣套用上方關鍵字篩選'
+          : '※ 優先依「上線日」歸類月份（未填時改採收貨／企劃日），同樣套用上方關鍵字篩選';
+      }
 
       const countEl = document.getElementById('finance-filter-count');
       if (countEl) {
