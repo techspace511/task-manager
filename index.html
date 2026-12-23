@@ -354,33 +354,18 @@
             <input id="f-title" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" placeholder="例如：新款路由器開箱評測" />
           </div>
 
-          <!-- 所屬網站 / 平台與網址 -->
-          <div id="site-field-wrap" class="sm:col-span-2 relative space-y-2">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div class="relative">
-                <label for="f-site" class="block font-medium text-slate-700 mb-1">🌐 所屬網站 / 平台</label>
-                <div class="relative">
-                  <input id="f-site" type="text" autocomplete="off" onfocus="openSiteDropdown()" oninput="onSiteInput()" class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500 bg-white" placeholder="選擇或輸入網站名稱..." />
-                  <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
-                    <button type="button" id="f-site-clear" onclick="clearSiteInput()" class="hidden w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清空網站">✕</button>
-                    <button type="button" onclick="toggleSiteDropdown()" class="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="展開網站清單">▾</button>
-                  </div>
-                </div>
-                <div id="site-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto z-20"></div>
-              </div>
-              <div>
-                <label for="f-site-url" class="block font-medium text-slate-700 mb-1">🔗 平台首頁網址</label>
-                <div class="relative">
-                  <input id="f-site-url" type="text" autocomplete="off" oninput="onSiteUrlInput()" class="w-full pl-3 pr-9 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500 bg-white" placeholder="https://..." />
-                  <a id="f-site-url-open" href="#" target="_blank" rel="noopener noreferrer" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded text-sky-600 hover:bg-sky-50 text-xs" title="開啟測試平台首頁">↗</a>
-                </div>
+          <!-- 所屬網站 / 平台（快速點選＋下拉＋自由輸入記憶） -->
+          <div id="site-field-wrap" class="sm:col-span-2 relative">
+            <label for="f-site" class="block font-medium text-slate-700 mb-1">🌐 所屬網站 / 平台</label>
+            <div class="relative">
+              <input id="f-site" type="text" autocomplete="off" onfocus="openSiteDropdown()" oninput="onSiteInput()" class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500 bg-white" placeholder="選擇文章所屬網站，或直接輸入新網站名稱..." />
+              <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                <button type="button" id="f-site-clear" onclick="clearSiteInput()" class="hidden w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清空網站">✕</button>
+                <button type="button" onclick="toggleSiteDropdown()" class="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="展開網站清單">▾</button>
               </div>
             </div>
-            <div id="site-quick-pills" class="flex flex-wrap gap-1.5"></div>
-            <label id="site-url-sync-wrap" class="hidden flex items-center gap-1.5 text-xs text-sky-700 bg-sky-50 border border-sky-200 rounded-lg px-2.5 py-1.5 cursor-pointer select-none">
-              <input id="f-site-url-sync" type="checkbox" checked class="rounded text-sky-600" />
-              <span id="site-url-sync-label">同步套用此網址至同網站的其他任務</span>
-            </label>
+            <div id="site-quick-pills" class="flex flex-wrap gap-1.5 mt-1.5"></div>
+            <div id="site-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto z-20"></div>
           </div>
 
           <!-- 所屬公司 / 品牌 -->
@@ -569,11 +554,8 @@
     const SUPABASE_URL = 'https://byxzkqlomjcukrhmvtkk.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_lcOJY0MoQ9Yntqw5SgkybA_2lHUkkl3';
 
-    // 常用發佈網站預設名單與首頁網址（可自行增減；表單內輸入的新網站與網址也會自動記憶）
-    const DEFAULT_SITES = [
-      { name: 'TechSpace 鐵客空間', url: 'https://jctechspace.com/' },
-      { name: 'UnikosHardware', url: 'https://unikoshardware.com/' },
-    ];
+    // 常用發佈網站預設名單（可自行增減；表單內輸入的新網站也會自動記憶）
+    const DEFAULT_SITES = ['TechSpace 鐵客空間', 'UnikosHardware',];
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 
@@ -637,6 +619,14 @@
     let contactShowAll = false, dirEditingId = null, pendingDirDelete = null, listViewMode = 'active';
 
     // ================= 通用工具 =================
+    function getValidExternalUrl(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      if (/^https?:\/\//i.test(s)) return s;
+      if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(s)) return `https://${s}`;
+      return '';
+    }
+
     function linkifyText(text) {
       const raw = String(text || '');
       const tokenRegex = /(https?:\/\/[^\s<>"'，。；！？、（）「」『』【】]+)|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/gi;
@@ -702,65 +692,18 @@
       if (c1) c1.checked = state.hideClosed;
     }
 
-    // ================= 網站清單、網址記憶與超連結 =================
-    function normalizeUrl(raw) {
-      const s = String(raw || '').trim();
-      if (!s) return '';
-      if (/^https?:\/\//i.test(s)) return s;
-      if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(s)) return `https://${s}`;
-      return s;
-    }
-
-    function getSiteUrlMap() {
-      const map = new Map();
-      DEFAULT_SITES.forEach(item => {
-        const name = typeof item === 'string' ? item.trim() : String(item?.name || '').trim();
-        const url = typeof item === 'string' ? '' : normalizeUrl(item?.url || '');
-        if (name && url) map.set(norm(name), url);
-      });
-      for (let i = state.tasks.length - 1; i >= 0; i--) {
-        const t = state.tasks[i];
-        const name = String(t.site_name || '').trim();
-        const url = normalizeUrl(t.site_url || '');
-        if (name && url) map.set(norm(name), url);
-      }
-      return map;
-    }
-
-    function resolveSiteUrl(siteName, explicitUrl = '') {
-      const direct = normalizeUrl(explicitUrl);
-      if (direct && /^https?:\/\//i.test(direct)) return direct;
-      const key = norm(siteName);
-      return key ? (getSiteUrlMap().get(key) || '') : '';
-    }
-
-    function renderSiteBadgeHtml(siteName, explicitUrl = '', variant = 'pill') {
+    // ================= 網站清單與標籤（純文字無超連結） =================
+    function renderSiteBadgeHtml(siteName, variant = 'pill') {
       const name = String(siteName || '').trim();
       if (!name) return '';
-      const url = resolveSiteUrl(name, explicitUrl);
-      const hasUrl = /^https?:\/\//i.test(url);
-      if (variant === 'inline') {
-        return hasUrl
-          ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-sky-700 hover:underline font-medium" title="前往 ${esc(name)} 首頁">🌐 ${esc(name)} ↗</a>`
-          : `🌐 ${esc(name)}`;
-      }
-      if (variant === 'preview-badge') {
-        return hasUrl
-          ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="text-xs px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-medium transition" title="前往 ${esc(name)} 首頁">🌐 ${esc(name)} ↗</a>`
-          : `<span class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">🌐 ${esc(name)}</span>`;
-      }
-      if (variant === 'table') {
-        return hasUrl
-          ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-0.5 text-xs px-2 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-medium whitespace-nowrap transition" title="前往 ${esc(name)} 首頁">🌐 ${esc(name)} ↗</a>`
-          : `<span class="inline-flex items-center text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium whitespace-nowrap">🌐 ${esc(name)}</span>`;
-      }
-      return hasUrl
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 hover:bg-sky-100 text-sky-700 font-medium whitespace-nowrap transition" title="前往 ${esc(name)} 首頁">🌐 ${esc(name)} ↗</a>`
-        : `<span class="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium whitespace-nowrap">🌐 ${esc(name)}</span>`;
+      if (variant === 'inline') return `🌐 ${esc(name)}`;
+      if (variant === 'preview-badge') return `<span class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">🌐 ${esc(name)}</span>`;
+      if (variant === 'table') return `<span class="inline-flex items-center text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium whitespace-nowrap">🌐 ${esc(name)}</span>`;
+      return `<span class="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium whitespace-nowrap">🌐 ${esc(name)}</span>`;
     }
 
     function getSiteOptions() {
-      const defaults = DEFAULT_SITES.map(i => String(typeof i === 'string' ? i : i?.name || '').trim()).filter(Boolean);
+      const defaults = DEFAULT_SITES.map(s => String(s || '').trim()).filter(Boolean);
       const seen = new Set(defaults.map(norm));
       const extra = [];
       state.tasks.forEach(t => {
@@ -793,30 +736,6 @@
       return siteFilter === '__none__' ? !s : norm(s) === norm(siteFilter);
     }
 
-    function updateSiteUrlOpenBtn() {
-      const openEl = document.getElementById('f-site-url-open');
-      if (!openEl) return;
-      const url = normalizeUrl(document.getElementById('f-site-url').value);
-      if (url && /^https?:\/\//i.test(url)) { openEl.href = url; openEl.classList.remove('hidden'); }
-      else openEl.classList.add('hidden');
-    }
-
-    function updateSiteUrlSyncHint() {
-      const wrap = document.getElementById('site-url-sync-wrap');
-      const lbl = document.getElementById('site-url-sync-label');
-      if (!wrap || !lbl) return;
-      const siteName = document.getElementById('f-site').value.trim();
-      const newUrl = normalizeUrl(document.getElementById('f-site-url').value);
-      const curId = document.getElementById('f-id').value;
-      if (!siteName || !newUrl) { wrap.classList.add('hidden'); return; }
-      const others = state.tasks.filter(t => t.id !== curId && norm(t.site_name) === norm(siteName) && normalizeUrl(t.site_url) !== newUrl);
-      if (others.length > 0) {
-        lbl.textContent = `同步套用此網址至同為「${siteName}」的其他 ${others.length} 筆任務`;
-        wrap.classList.remove('hidden');
-      } else wrap.classList.add('hidden');
-    }
-
-    function onSiteUrlInput() { updateSiteUrlOpenBtn(); updateSiteUrlSyncHint(); }
     function closeSiteDropdown() { document.getElementById('site-dropdown')?.classList.add('hidden'); }
     function openSiteDropdown() { closeCompanyDropdown(); closeContactDropdown(); renderSiteDropdown(); document.getElementById('site-dropdown').classList.remove('hidden'); }
     function toggleSiteDropdown() {
@@ -824,25 +743,22 @@
       if (dd.classList.contains('hidden')) { document.getElementById('f-site').focus(); openSiteDropdown(); }
       else closeSiteDropdown();
     }
-    function onSiteInput() { toggleInputClearButtons(); renderSiteQuickPills(); updateSiteUrlSyncHint(); openSiteDropdown(); }
+    function onSiteInput() { toggleInputClearButtons(); renderSiteQuickPills(); openSiteDropdown(); }
     function clearSiteInput() {
       document.getElementById('f-site').value = '';
-      document.getElementById('f-site-url').value = '';
-      toggleInputClearButtons(); renderSiteQuickPills(); updateSiteUrlOpenBtn(); updateSiteUrlSyncHint();
+      toggleInputClearButtons(); renderSiteQuickPills();
       document.getElementById('f-site').focus(); openSiteDropdown();
     }
     function selectSite(name, toggleOff = false) {
-      const el = document.getElementById('f-site'), urlEl = document.getElementById('f-site-url');
-      if (toggleOff && norm(el.value) === norm(name)) { el.value = ''; urlEl.value = ''; }
-      else { el.value = name; urlEl.value = resolveSiteUrl(name); }
-      toggleInputClearButtons(); renderSiteQuickPills(); updateSiteUrlOpenBtn(); updateSiteUrlSyncHint(); closeSiteDropdown();
+      const el = document.getElementById('f-site');
+      el.value = (toggleOff && norm(el.value) === norm(name)) ? '' : name;
+      toggleInputClearButtons(); renderSiteQuickPills(); closeSiteDropdown();
     }
     function renderSiteQuickPills() {
       const wrap = document.getElementById('site-quick-pills');
       if (!wrap) return;
       const cur = norm(document.getElementById('f-site').value);
-      const sites = getSiteOptions();
-      wrap.innerHTML = sites.map(s => {
+      wrap.innerHTML = getSiteOptions().map(s => {
         const active = cur === norm(s);
         return `<button type="button" data-site="${esc(s)}" onclick="selectSite(this.dataset.site, true)" class="text-xs px-2.5 py-1 rounded-full border transition ${active ? 'bg-sky-600 text-white border-sky-600 font-medium shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'}">🌐 ${esc(s)}</button>`;
       }).join('');
@@ -851,16 +767,15 @@
       const dd = document.getElementById('site-dropdown');
       if (!dd) return;
       const q = norm(document.getElementById('f-site').value);
-      const sites = getSiteOptions(), urlMap = getSiteUrlMap();
+      const sites = getSiteOptions();
       const filtered = q ? sites.filter(s => norm(s).includes(q)) : sites;
-      if (filtered.length === 0) {
+      if (!filtered.length) {
         dd.innerHTML = `<div class="p-3 text-xs text-slate-500 flex items-center justify-between gap-2"><span>儲存任務後會自動記憶此新網站</span><button type="button" onmousedown="event.preventDefault()" onclick="document.getElementById('f-site').value=''; onSiteInput();" class="text-sky-600 hover:underline shrink-0">看全部</button></div>`;
         return;
       }
       dd.innerHTML = filtered.map(s => {
         const count = state.tasks.filter(t => norm(t.site_name) === norm(s)).length;
-        const u = urlMap.get(norm(s)) || '';
-        return `<button type="button" data-site="${esc(s)}" onmousedown="event.preventDefault()" onclick="selectSite(this.dataset.site)" class="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-sky-50/70 transition border-b border-slate-50 last:border-b-0 text-left"><div class="min-w-0 flex-1"><div class="font-medium text-slate-900 truncate">🌐 ${esc(s)}</div>${u ? `<div class="text-[10px] text-slate-400 truncate">${esc(u)}</div>` : ''}</div><span class="text-[11px] text-slate-400 shrink-0">${count} 筆</span></button>`;
+        return `<button type="button" data-site="${esc(s)}" onmousedown="event.preventDefault()" onclick="selectSite(this.dataset.site)" class="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-sky-50/70 transition border-b border-slate-50 last:border-b-0 text-left"><span class="font-medium text-slate-900 truncate">🌐 ${esc(s)}</span><span class="text-[11px] text-slate-400 shrink-0">${count} 筆</span></button>`;
       }).join('');
     }
 
@@ -942,7 +857,7 @@
         markSyncedNow();
         renderAll();
         if (!document.getElementById('task-modal').classList.contains('hidden')) {
-          updateContactScopeHint(); renderSiteQuickPills(); updateSiteUrlSyncHint();
+          updateContactScopeHint(); renderSiteQuickPills();
         }
         if (!document.getElementById('directory-modal').classList.contains('hidden') && !dirEditingId) renderDirectoryModal();
       } catch (err) {
@@ -1126,12 +1041,18 @@
       if (dayEvents.length === 0) { container.innerHTML = `<p class="text-sm text-slate-400 text-center py-8">這天沒有排定節點</p>`; return; }
       container.innerHTML = dayEvents.map(ev => {
         const t = ev.task, org = isOrganic(t), meta = [];
-        if (t.site_name) meta.push(renderSiteBadgeHtml(t.site_name, t.site_url, 'inline'));
+        if (t.site_name) meta.push(renderSiteBadgeHtml(t.site_name, 'inline'));
         if (t.company) meta.push(`🏢 ${esc(t.company)}`);
         if (org) meta.push('✍️ 自發');
         if (!org && t.is_sponsored) meta.push(`💰 NT$ ${Number(t.amount || 0).toLocaleString()}`);
         if (t.product_type === '自購品') meta.push(Number(t.purchase_cost || 0) > 0 ? `🛍️ 自購 NT$ ${Number(t.purchase_cost).toLocaleString()}` : '🛍️ 自購品');
-        return `<div onclick="openPreviewModal('${esc(t.id)}')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 cursor-pointer transition bg-slate-50/50"><div class="flex items-center justify-between gap-2 mb-1"><span class="text-xs font-bold px-2 py-0.5 rounded ${ev.badge}">${ev.label}</span><span class="text-xs px-2 py-0.5 rounded ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span></div><h4 class="font-bold text-slate-900 text-sm">${esc(t.title)}</h4>${meta.length ? `<p class="text-xs text-slate-500 mt-0.5">${meta.join(' · ')}</p>` : ''}${t.notes ? `<p class="text-xs text-slate-600 mt-2 bg-white p-2 rounded border border-slate-100 line-clamp-2 whitespace-pre-line">${esc(t.notes)}</p>` : ''}<div class="mt-2 text-right text-[11px] text-indigo-600 font-medium">查看預覽 ›</div></div>`;
+
+        const extUrl = getValidExternalUrl(t.external_link);
+        const closedLinkHtml = (t.status === '已結案' && extUrl)
+          ? `<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline">🔗 文章連結</a>`
+          : '';
+
+        return `<div onclick="openPreviewModal('${esc(t.id)}')" class="p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 cursor-pointer transition bg-slate-50/50"><div class="flex items-center justify-between gap-2 mb-1"><span class="text-xs font-bold px-2 py-0.5 rounded ${ev.badge}">${ev.label}</span><span class="text-xs px-2 py-0.5 rounded ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span></div><h4 class="font-bold text-slate-900 text-sm">${esc(t.title)}</h4>${meta.length ? `<p class="text-xs text-slate-500 mt-0.5">${meta.join(' · ')}</p>` : ''}${t.notes ? `<p class="text-xs text-slate-600 mt-2 bg-white p-2 rounded border border-slate-100 line-clamp-2 whitespace-pre-line">${esc(t.notes)}</p>` : ''}<div class="mt-2 flex items-center justify-between gap-2">${closedLinkHtml}<span class="text-[11px] text-indigo-600 font-medium ml-auto">查看預覽 ›</span></div></div>`;
       }).join('');
     }
 
@@ -1153,7 +1074,7 @@
       document.getElementById('preview-title').textContent = t.title || '';
       document.getElementById('preview-badges').innerHTML = `
         <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100 text-slate-700'}">${esc(t.status || (org ? '企劃中' : '洽談中'))}</span>
-        ${renderSiteBadgeHtml(t.site_name, t.site_url, 'preview-badge')}
+        ${renderSiteBadgeHtml(t.site_name, 'preview-badge')}
         ${org ? `<span class="text-xs px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-medium">✍️ 自發撰寫</span>` : ''}
         ${productBadge}
         ${!org && t.is_sponsored ? `<span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">💰 業配</span>` : ''}`;
@@ -1179,13 +1100,11 @@
       const contactBtns = contactRaw ? `<div class="flex flex-wrap gap-1 mt-1.5"><button type="button" data-copy="${esc(contactRaw)}" onclick="copyFromBtn(this)" class="text-[11px] px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600">複製</button>${emailMatch ? `<button type="button" data-copy="${esc(emailMatch[0])}" onclick="copyFromBtn(this)" class="text-[11px] px-2 py-0.5 rounded border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-600">複製 Email</button>` : ''}</div>` : '';
 
       const extRaw = String(t.external_link || '').trim();
-      const extHtml = extRaw ? `<div class="flex flex-wrap items-center gap-2">${/^https?:\/\//i.test(extRaw) ? `<a href="${esc(extRaw)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${esc(extRaw)}</a>` : `<span class="text-slate-700 break-all">${esc(extRaw)}</span>`}<button type="button" data-copy="${esc(extRaw)}" onclick="copyFromBtn(this)" class="shrink-0 text-[11px] px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600">複製</button></div>` : '<span class="text-slate-400">未填寫</span>';
+      const extUrl = getValidExternalUrl(extRaw);
+      const extHtml = extRaw ? `<div class="flex flex-wrap items-center gap-2">${extUrl ? `<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline break-all">${esc(extRaw)}</a>` : `<span class="text-slate-700 break-all">${esc(extRaw)}</span>`}<button type="button" data-copy="${esc(extRaw)}" onclick="copyFromBtn(this)" class="shrink-0 text-[11px] px-2 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600">複製</button></div>` : '<span class="text-slate-400">未填寫</span>';
 
-      const resolvedSiteUrl = resolveSiteUrl(t.site_name, t.site_url);
       const siteValueHtml = t.site_name
-        ? (resolvedSiteUrl
-          ? `<div class="flex flex-wrap items-center gap-1.5"><a href="${esc(resolvedSiteUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-medium text-sky-700 hover:underline">🌐 ${esc(t.site_name)} ↗</a><button type="button" data-copy="${esc(resolvedSiteUrl)}" onclick="copyFromBtn(this)" class="text-[10px] px-1.5 py-0.5 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-500">複製網址</button></div>`
-          : `<span class="inline-flex items-center gap-1 font-medium text-sky-700">🌐 ${esc(t.site_name)}</span>`)
+        ? `<span class="inline-flex items-center gap-1 font-medium text-sky-700">🌐 ${esc(t.site_name)}</span>`
         : '<span class="text-slate-400">未指定</span>';
 
       const basicInfoHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200"><div><div class="text-xs text-slate-500 mb-0.5">所屬網站 / 平台</div><div class="break-words">${siteValueHtml}</div></div><div><div class="text-xs text-slate-500 mb-0.5">${org ? '品牌 / 廠商' : '所屬公司 / 品牌'}</div><div class="font-medium text-slate-900 break-words">${t.company ? esc(t.company) : '<span class="text-slate-400">未填寫</span>'}</div></div>${org ? `<div><div class="text-xs text-slate-500 mb-0.5">案件類型</div><div class="font-medium text-teal-700">✍️ 自發撰寫</div></div>` : `<div class="sm:col-span-2"><div class="text-xs text-slate-500 mb-0.5">聯絡窗口</div><div class="text-slate-800 break-words">${contactRaw ? linkifyText(contactRaw) : '<span class="text-slate-400">未填寫</span>'}</div>${contactBtns}</div>`}<div class="sm:col-span-2"><div class="text-xs text-slate-500 mb-0.5">雲端資料 / 文章連結</div><div>${extHtml}</div></div></div>`;
@@ -1632,7 +1551,7 @@
       const container = document.getElementById('task-list-container');
       if (!filtered.length) { container.innerHTML = `<div class="text-center py-12 text-slate-400 text-sm">${listViewMode === 'closed' ? '目前沒有符合條件的已結案任務' : '目前沒有符合條件的進行中任務'}</div>`; return; }
 
-      const headerHtml = `<div class="hidden lg:flex items-center gap-4 px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 text-xs font-medium text-slate-500"><div class="w-[88px] shrink-0 text-center">進度</div><div class="flex-1 min-w-0">工作內容 / 網站、品牌與備註</div><div class="w-52 shrink-0 text-right">最新進度日期</div><div class="w-52 shrink-0 text-right">金額 / 屬性</div><div class="w-24 shrink-0 text-right">操作</div></div>`;
+      const headerHtml = `<div class="hidden lg:flex items-center gap-4 px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 text-xs font-medium text-slate-500"><div class="w-[88px] shrink-0 text-center">進度</div><div class="flex-1 min-w-0">工作內容 / 網站、品牌與備註</div><div class="w-52 shrink-0 text-right">最新進度日期</div><div class="w-52 shrink-0 text-right">金額 / 屬性</div><div class="w-36 shrink-0 text-right">操作</div></div>`;
       const rowsHtml = filtered.map(t => {
         const org = isOrganic(t), ev = getLatestTaskEvent(t);
         const dateBlock = ev ? `<div class="flex items-center lg:justify-end gap-1.5 flex-wrap"><span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded ${ev.badge}"><span>${ev.label}</span><span class="tabular-nums">${ev.date}</span></span>${formatListRelativeDay(t, ev)}</div>` : `<span class="text-xs text-slate-400">未設定日期</span>`;
@@ -1642,9 +1561,15 @@
         else tags.push(`<span class="text-[11px] text-slate-400">非業配</span>`);
         if (t.product_type === '自購品') tags.push(`<span class="text-[11px] px-2 py-0.5 rounded bg-orange-50 text-orange-700 font-medium tabular-nums">${Number(t.purchase_cost || 0) > 0 ? `🛍️ NT$ ${Number(t.purchase_cost).toLocaleString()}` : '🛍️ 自購品'}</span>`);
         else if (!org && t.product_type === '借測品') tags.push(`<span class="text-[11px] px-2 py-0.5 rounded ${t.is_returned ? 'bg-slate-100 text-slate-500' : 'bg-rose-100 text-rose-700 font-medium'}">${t.is_returned ? '已歸還' : '借測待還'}</span>`);
-        const safeLink = t.external_link && /^https?:\/\//i.test(t.external_link) ? `<a href="${esc(t.external_link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs" title="開啟外部連結">🔗</a>` : '';
+
+        const extUrl = getValidExternalUrl(t.external_link);
+        const safeLink = extUrl
+          ? (t.status === '已結案'
+            ? `<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs font-medium whitespace-nowrap" title="開啟文章連結">文章連結</a>`
+            : `<a href="${esc(extUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs" title="開啟外部連結">🔗</a>`)
+          : '';
         const locateBtn = ev ? `<button type="button" onclick="event.stopPropagation(); locateOnCalendar('${esc(t.id)}')" class="text-slate-500 hover:text-indigo-600 text-xs whitespace-nowrap" title="定位到月曆">📅 定位</button>` : '';
-        return `<div onclick="openPreviewModal('${esc(t.id)}')" class="px-4 py-3 hover:bg-indigo-50/40 cursor-pointer transition flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4"><div class="flex items-start lg:items-center gap-3 lg:gap-4 flex-1 min-w-0"><span class="shrink-0 w-[88px] text-center text-xs px-2 py-1 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-x-2 gap-y-0.5"><h4 class="font-bold text-slate-900 text-sm sm:text-[15px] break-words">${esc(t.title)}</h4>${renderSiteBadgeHtml(t.site_name, t.site_url, 'pill')}<span class="text-xs text-slate-500 break-words">${esc(t.company || (org ? '未填寫品牌' : '未填寫公司'))}</span></div>${t.notes ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${esc(t.notes)}</p>` : ''}</div></div><div class="flex flex-wrap items-center justify-between gap-2 lg:contents"><div class="lg:w-52 shrink-0">${dateBlock}</div><div class="lg:w-52 shrink-0 flex flex-wrap lg:justify-end items-center gap-1.5">${tags.join('')}</div><div class="lg:w-24 shrink-0 flex items-center justify-end gap-2.5 ml-auto lg:ml-0">${locateBtn}${safeLink}<span class="text-slate-300 text-sm hidden sm:inline">›</span></div></div></div>`;
+        return `<div onclick="openPreviewModal('${esc(t.id)}')" class="px-4 py-3 hover:bg-indigo-50/40 cursor-pointer transition flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4"><div class="flex items-start lg:items-center gap-3 lg:gap-4 flex-1 min-w-0"><span class="shrink-0 w-[88px] text-center text-xs px-2 py-1 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-x-2 gap-y-0.5"><h4 class="font-bold text-slate-900 text-sm sm:text-[15px] break-words">${esc(t.title)}</h4>${renderSiteBadgeHtml(t.site_name, 'pill')}<span class="text-xs text-slate-500 break-words">${esc(t.company || (org ? '未填寫品牌' : '未填寫公司'))}</span></div>${t.notes ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${esc(t.notes)}</p>` : ''}</div></div><div class="flex flex-wrap items-center justify-between gap-2 lg:contents"><div class="lg:w-52 shrink-0">${dateBlock}</div><div class="lg:w-52 shrink-0 flex flex-wrap lg:justify-end items-center gap-1.5">${tags.join('')}</div><div class="lg:w-36 shrink-0 flex items-center justify-end gap-2.5 ml-auto lg:ml-0">${locateBtn}${safeLink}<span class="text-slate-300 text-sm hidden sm:inline">›</span></div></div></div>`;
       }).join('');
       container.innerHTML = `${headerHtml}<div class="divide-y divide-slate-100">${rowsHtml}</div>`;
     }
@@ -1722,19 +1647,19 @@
       document.getElementById('fin-purchase-total').textContent = `NT$ ${pTotal.toLocaleString()}`;
       document.getElementById('fin-purchase-sub').textContent = `${pList.length} 筆・不計入業配收入`;
 
-      const siteCell = (n, u) => n ? renderSiteBadgeHtml(n, u, 'table') : '<span class="text-slate-400">-</span>';
+      const siteCell = n => n ? renderSiteBadgeHtml(n, 'table') : '<span class="text-slate-400">-</span>';
       document.getElementById('finance-table-body').innerHTML = !list.length
         ? `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的業配紀錄</td></tr>`
         : list.map(t => {
             const badge = t.payment_status === '已入帳' ? 'bg-emerald-100 text-emerald-700' : (t.payment_status === '已請款' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-800');
-            return `<tr onclick="openPreviewModal('${esc(t.id)}')" class="hover:bg-slate-50 cursor-pointer"><td class="px-4 py-3"><div class="font-medium text-slate-900">${esc(t.title)}</div><div class="text-xs text-slate-500">${esc(t.company)}</div></td><td class="px-4 py-3">${siteCell(t.site_name, t.site_url)}</td><td class="px-4 py-3 text-slate-600">${t.publish_date || '-'}</td><td class="px-4 py-3 text-slate-600">${t.expected_payment_date || '-'}</td><td class="px-4 py-3 text-right font-bold">NT$ ${Number(t.amount || 0).toLocaleString()}</td><td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded-full font-medium ${badge}">${esc(t.payment_status)}</span></td></tr>`;
+            return `<tr onclick="openPreviewModal('${esc(t.id)}')" class="hover:bg-slate-50 cursor-pointer"><td class="px-4 py-3"><div class="font-medium text-slate-900">${esc(t.title)}</div><div class="text-xs text-slate-500">${esc(t.company)}</div></td><td class="px-4 py-3">${siteCell(t.site_name)}</td><td class="px-4 py-3 text-slate-600">${t.publish_date || '-'}</td><td class="px-4 py-3 text-slate-600">${t.expected_payment_date || '-'}</td><td class="px-4 py-3 text-right font-bold">NT$ ${Number(t.amount || 0).toLocaleString()}</td><td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded-full font-medium ${badge}">${esc(t.payment_status)}</span></td></tr>`;
           }).join('');
 
       document.getElementById('purchase-table-body').innerHTML = !pList.length
         ? `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的自購品紀錄</td></tr>`
         : pList.map(t => {
             const org = isOrganic(t), cost = Number(t.purchase_cost || 0);
-            return `<tr onclick="openPreviewModal('${esc(t.id)}')" class="hover:bg-orange-50/40 cursor-pointer"><td class="px-4 py-3"><div class="font-medium text-slate-900">${esc(t.title)}</div><div class="text-xs text-slate-500">${esc(t.company || '未填寫品牌')}</div></td><td class="px-4 py-3">${siteCell(t.site_name, t.site_url)}</td><td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded-full font-medium ${org ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-700'}">${org ? '自發撰寫' : '廠商合作'}</span></td><td class="px-4 py-3 text-slate-600">${t.receive_date || t.negotiate_date || '-'}</td><td class="px-4 py-3 text-slate-600">${t.publish_date || '-'}</td><td class="px-4 py-3 text-right font-bold text-orange-700">${cost > 0 ? `NT$ ${cost.toLocaleString()}` : '<span class="text-xs text-slate-400 font-normal">未填</span>'}</td></tr>`;
+            return `<tr onclick="openPreviewModal('${esc(t.id)}')" class="hover:bg-orange-50/40 cursor-pointer"><td class="px-4 py-3"><div class="font-medium text-slate-900">${esc(t.title)}</div><div class="text-xs text-slate-500">${esc(t.company || '未填寫品牌')}</div></td><td class="px-4 py-3">${siteCell(t.site_name)}</td><td class="px-4 py-3"><span class="text-xs px-2 py-0.5 rounded-full font-medium ${org ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-700'}">${org ? '自發撰寫' : '廠商合作'}</span></td><td class="px-4 py-3 text-slate-600">${t.receive_date || t.negotiate_date || '-'}</td><td class="px-4 py-3 text-slate-600">${t.publish_date || '-'}</td><td class="px-4 py-3 text-right font-bold text-orange-700">${cost > 0 ? `NT$ ${cost.toLocaleString()}` : '<span class="text-xs text-slate-400 font-normal">未填</span>'}</td></tr>`;
           }).join('');
     }
 
@@ -1751,8 +1676,8 @@
       const basisLabel = document.getElementById('finance-basis').value === 'payment' ? '依入帳日' : '依上線日';
       const sf = document.getElementById('finance-site-filter')?.value || 'all';
       const tag = [basisLabel, document.getElementById('finance-month').value || '全部', sf !== 'all' ? (sf === '__none__' ? '未指定網站' : sf) : '', (document.getElementById('finance-search')?.value || '').trim()].filter(Boolean).map(fileSan).join('_');
-      const headers = ['案件類型','所屬網站','平台網址','工作內容','所屬公司','進度狀態','產品性質','借測是否歸還','洽談日期','收到產品','初次交稿','完成/上線日','產品歸還日','是否業配','業配金額','自購花費','請款狀態','預計入帳日','聯絡窗口','外部連結','注意事項','建立時間'];
-      const rows = list.map(t => [isOrganic(t)?'自發撰寫':'廠商合作', t.site_name||'', resolveSiteUrl(t.site_name, t.site_url), t.title, t.company, t.status, t.product_type, t.product_type==='借測品'?(t.is_returned?'已歸還':'待歸還'):'', t.negotiate_date||'', t.receive_date||'', t.draft_date||'', t.publish_date||'', t.return_date||'', t.is_sponsored?'是':'否', t.amount||0, t.product_type==='自購品'?(t.purchase_cost||0):0, t.payment_status, t.expected_payment_date||'', t.contact_info, t.external_link, t.notes, formatDateTime(t.created_at)].map(csvEsc).join(','));
+      const headers = ['案件類型','所屬網站','工作內容','所屬公司','進度狀態','產品性質','借測是否歸還','洽談日期','收到產品','初次交稿','完成/上線日','產品歸還日','是否業配','業配金額','自購花費','請款狀態','預計入帳日','聯絡窗口','外部連結','注意事項','建立時間'];
+      const rows = list.map(t => [isOrganic(t)?'自發撰寫':'廠商合作', t.site_name||'', t.title, t.company, t.status, t.product_type, t.product_type==='借測品'?(t.is_returned?'已歸還':'待歸還'):'', t.negotiate_date||'', t.receive_date||'', t.draft_date||'', t.publish_date||'', t.return_date||'', t.is_sponsored?'是':'否', t.amount||0, t.product_type==='自購品'?(t.purchase_cost||0):0, t.payment_status, t.expected_payment_date||'', t.contact_info, t.external_link, t.notes, formatDateTime(t.created_at)].map(csvEsc).join(','));
       downloadBlob('\uFEFF' + [headers.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;', `業配報表_${tag}.csv`);
     }
 
@@ -1761,13 +1686,13 @@
       if (!list.length) { alert('目前沒有可匯出的自購品資料'); return; }
       const sf = document.getElementById('finance-site-filter')?.value || 'all';
       const tag = [document.getElementById('finance-month').value || '全部', sf !== 'all' ? (sf === '__none__' ? '未指定網站' : sf) : '', (document.getElementById('finance-search')?.value || '').trim()].filter(Boolean).map(fileSan).join('_');
-      const headers = ['案件類型','所屬網站','平台網址','工作內容','品牌/廠商','進度狀態','企劃/洽談日','收到產品','完稿/初稿日','完成/上線日','自購花費','外部連結','注意事項','建立時間'];
-      const rows = list.map(t => [isOrganic(t)?'自發撰寫':'廠商合作', t.site_name||'', resolveSiteUrl(t.site_name, t.site_url), t.title, t.company, t.status, t.negotiate_date||'', t.receive_date||'', t.draft_date||'', t.publish_date||'', t.purchase_cost||0, t.external_link, t.notes, formatDateTime(t.created_at)].map(csvEsc).join(','));
+      const headers = ['案件類型','所屬網站','工作內容','品牌/廠商','進度狀態','企劃/洽談日','收到產品','完稿/初稿日','完成/上線日','自購花費','外部連結','注意事項','建立時間'];
+      const rows = list.map(t => [isOrganic(t)?'自發撰寫':'廠商合作', t.site_name||'', t.title, t.company, t.status, t.negotiate_date||'', t.receive_date||'', t.draft_date||'', t.publish_date||'', t.purchase_cost||0, t.external_link, t.notes, formatDateTime(t.created_at)].map(csvEsc).join(','));
       downloadBlob('\uFEFF' + [headers.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8;', `自購花費明細_${tag}.csv`);
     }
 
     function exportJSON() {
-      downloadBlob(JSON.stringify({ exported_at: new Date().toISOString(), version: 6, total: state.tasks.length, total_contacts: state.contacts.length, tasks: state.tasks, contacts: state.contacts }, null, 2), 'application/json;charset=utf-8;', `工作排程備份_${getTodayStr()}.json`);
+      downloadBlob(JSON.stringify({ exported_at: new Date().toISOString(), version: 7, total: state.tasks.length, total_contacts: state.contacts.length, tasks: state.tasks, contacts: state.contacts }, null, 2), 'application/json;charset=utf-8;', `工作排程備份_${getTodayStr()}.json`);
     }
 
     // ================= 新增 / 編輯 / 複製任務 =================
@@ -1819,8 +1744,6 @@
       closeAllDropdowns(); contactShowAll = false; state.editingOrig = null;
       document.getElementById('f-id').value = '';
       document.getElementById('f-site').value = '';
-      document.getElementById('f-site-url').value = '';
-      document.getElementById('f-site-url-sync').checked = true;
       document.getElementById('delete-btn').classList.add('hidden');
       document.getElementById('modal-title').textContent = '新增任務';
 
@@ -1835,7 +1758,6 @@
         document.getElementById('f-id').value = t.id;
         document.getElementById('f-title').value = t.title || '';
         document.getElementById('f-site').value = t.site_name || '';
-        document.getElementById('f-site-url').value = resolveSiteUrl(t.site_name, t.site_url);
         document.getElementById('f-company').value = t.company || '';
         const stEl = document.getElementById('f-status');
         if (t.status && !Array.from(stEl.options).some(o => o.value === t.status)) stEl.insertAdjacentHTML('afterbegin', `<option value="${esc(t.status)}">${esc(t.status)}</option>`);
@@ -1863,7 +1785,6 @@
         document.getElementById('modal-title').textContent = '新增任務（複製建立）';
         document.getElementById('f-title').value = s.title ? `${s.title}（複製）` : '';
         document.getElementById('f-site').value = s.site_name || '';
-        document.getElementById('f-site-url').value = resolveSiteUrl(s.site_name, s.site_url);
         document.getElementById('f-company').value = s.company || '';
         document.getElementById('f-status').value = type === '自發' ? '企劃中' : '洽談中';
         document.getElementById('f-contact').value = type === '自發' ? '' : (s.contact_info || '');
@@ -1880,7 +1801,7 @@
       }
 
       toggleProductFields(); toggleFinanceFields(); toggleInputClearButtons();
-      updateContactScopeHint(); renderSiteQuickPills(); updateSiteUrlOpenBtn(); updateSiteUrlSyncHint();
+      updateContactScopeHint(); renderSiteQuickPills();
       document.getElementById('task-modal').classList.remove('hidden');
     }
 
@@ -1898,7 +1819,6 @@
       const payload = {
         task_type: taskType,
         site_name: document.getElementById('f-site').value.trim(),
-        site_url: normalizeUrl(document.getElementById('f-site-url').value),
         title: document.getElementById('f-title').value.trim(),
         company: document.getElementById('f-company').value.trim(),
         status: document.getElementById('f-status').value,
@@ -1922,12 +1842,6 @@
       const shouldRemember = !org && (!id || norm(payload.company) !== norm(state.editingOrig?.company) || norm(payload.contact_info) !== norm(state.editingOrig?.contact_info));
       const res = id ? await sb.from('tasks').update(payload).eq('id', id) : await sb.from('tasks').insert([payload]);
       if (res.error) { btn.disabled = false; btn.textContent = '儲存'; alert('儲存失敗：' + res.error.message); return; }
-
-      const syncWrap = document.getElementById('site-url-sync-wrap');
-      if (syncWrap && !syncWrap.classList.contains('hidden') && document.getElementById('f-site-url-sync').checked && payload.site_name && payload.site_url) {
-        const otherIds = state.tasks.filter(t => t.id !== id && norm(t.site_name) === norm(payload.site_name) && normalizeUrl(t.site_url) !== payload.site_url).map(t => t.id);
-        if (otherIds.length) await sb.from('tasks').update({ site_url: payload.site_url }).in('id', otherIds);
-      }
       if (shouldRemember && (payload.company || payload.contact_info)) await ensureContactSaved(payload.company, payload.contact_info);
 
       btn.disabled = false; btn.textContent = '儲存';
