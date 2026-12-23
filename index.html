@@ -141,7 +141,10 @@
               <button type="button" id="list-mode-closed" onclick="setListViewMode('closed')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">已結案 (0)</button>
             </div>
 
-            <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、公司、窗口、備註..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="search-input" type="text" oninput="renderList()" placeholder="搜尋工作內容、網站、公司、窗口、備註..." class="flex-1 min-w-[200px] px-3 py-2 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="list-site-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+              <option value="all">全部網站</option>
+            </select>
             <select id="source-filter" onchange="renderList()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
               <option value="all">全部來源</option>
               <option value="sponsored">💰 業配案件</option>
@@ -222,8 +225,11 @@
             </div>
           </div>
           <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <select id="finance-site-filter" onchange="renderFinance()" class="px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-700 font-medium">
+              <option value="all">全部網站</option>
+            </select>
             <div class="relative flex-1 min-w-[220px]">
-              <input id="finance-search" type="text" oninput="onFinanceSearchInput()" placeholder="篩選廠商、品牌或工作內容關鍵字（例如：微星、ASUS、路由器）..." class="w-full pl-3 pr-8 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+              <input id="finance-search" type="text" oninput="onFinanceSearchInput()" placeholder="篩選廠商、網站或工作內容關鍵字（例如：微星、ASUS、路由器）..." class="w-full pl-3 pr-8 py-1.5 text-sm border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
               <button type="button" id="finance-search-clear" onclick="clearFinanceSearch()" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清除關鍵字" aria-label="清除關鍵字">✕</button>
             </div>
             <span id="finance-filter-count" class="text-xs text-slate-500 whitespace-nowrap"></span>
@@ -262,6 +268,7 @@
               <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th class="px-4 py-3">工作內容 / 公司</th>
+                  <th class="px-4 py-3">所屬網站</th>
                   <th id="th-publish" class="px-4 py-3">上線日</th>
                   <th id="th-payment" class="px-4 py-3">預計入帳日</th>
                   <th class="px-4 py-3 text-right">金額</th>
@@ -278,7 +285,7 @@
           <div class="px-4 py-3 bg-orange-50/60 border-b border-orange-100 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-bold text-orange-900">🛍️ 自購品花費明細（成本參考，不計入業配收入）</h3>
-              <p id="purchase-basis-note" class="text-[11px] text-orange-700/80 mt-0.5">※ 優先依「上線日」歸類月份（未填時改採收貨／企劃日），同樣套用上方關鍵字篩選</p>
+              <p id="purchase-basis-note" class="text-[11px] text-orange-700/80 mt-0.5">※ 優先依「上線日」歸類月份（未填時改採收貨／企劃日），同樣套用上方網站與關鍵字篩選</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <select id="purchase-basis" onchange="renderFinance()" class="text-xs px-2.5 py-1.5 rounded-lg border border-orange-300 bg-white text-orange-900 font-medium">
@@ -295,6 +302,7 @@
               <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
                 <tr>
                   <th class="px-4 py-3">工作內容 / 品牌</th>
+                  <th class="px-4 py-3">所屬網站</th>
                   <th class="px-4 py-3">案件類型</th>
                   <th id="th-p-receive" class="px-4 py-3">收貨 / 企劃日</th>
                   <th id="th-p-publish" class="px-4 py-3 text-orange-700 font-bold">上線日</th>
@@ -375,6 +383,24 @@
           <div class="sm:col-span-2">
             <label class="block font-medium text-slate-700 mb-1">工作內容 *</label>
             <input id="f-title" type="text" required class="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500" placeholder="例如：新款路由器開箱評測" />
+          </div>
+
+          <!-- 所屬網站 / 平台（支援快速點選、下拉清單與自由輸入記憶） -->
+          <div id="site-field-wrap" class="sm:col-span-2 relative">
+            <label for="f-site" class="block font-medium text-slate-700 mb-1">🌐 所屬網站 / 平台</label>
+            <div class="relative">
+              <input id="f-site" type="text" autocomplete="off"
+                onfocus="openSiteDropdown()"
+                oninput="onSiteInput()"
+                class="w-full pl-3 pr-14 py-2 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500 bg-white"
+                placeholder="選擇文章所屬網站，或直接輸入新網站名稱..." />
+              <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                <button type="button" id="f-site-clear" onclick="clearSiteInput()" class="hidden w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="清空網站" aria-label="清空網站">✕</button>
+                <button type="button" onclick="toggleSiteDropdown()" class="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 text-xs" title="展開網站清單" aria-label="展開網站清單">▾</button>
+              </div>
+            </div>
+            <div id="site-quick-pills" class="flex flex-wrap gap-1.5 mt-1.5"></div>
+            <div id="site-dropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto z-20"></div>
           </div>
 
           <!-- 所屬公司 / 品牌 -->
@@ -579,6 +605,9 @@
     const SUPABASE_URL = 'https://byxzkqlomjcukrhmvtkk.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_lcOJY0MoQ9Yntqw5SgkybA_2lHUkkl3';
 
+    // 常用發佈網站預設名單（可自行增減；另外在表單輸入過的新網站也會自動記憶）
+    const DEFAULT_SITES = ['TechSpace 鐵客空間', 'UnikosHardware'];
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
@@ -674,6 +703,7 @@
     let contactShowAll = false;
     let dirEditingId = null;
     let pendingDirDelete = null;
+    let listViewMode = 'active'; // 'active'（預設隱藏已結案） | 'closed'（單獨顯示已結案）
 
     // ================= 通用工具（連結、複製、時間） =================
     function linkifyText(text) {
@@ -767,9 +797,157 @@
 
     function syncHideClosedCheckboxes() {
       const c1 = document.getElementById('cal-hide-closed');
-      const c2 = document.getElementById('list-hide-closed');
       if (c1) c1.checked = state.hideClosed;
-      if (c2) c2.checked = state.hideClosed;
+    }
+
+    // ================= 網站清單與快速選擇 =================
+    function getSiteOptions() {
+      const map = new Map();
+      DEFAULT_SITES.forEach(s => {
+        const clean = String(s || '').trim();
+        if (clean && !map.has(norm(clean))) map.set(norm(clean), clean);
+      });
+      const extra = [];
+      state.tasks.forEach(t => {
+        const clean = String(t.site_name || '').trim();
+        if (clean && !map.has(norm(clean))) {
+          map.set(norm(clean), clean);
+          extra.push(clean);
+        }
+      });
+      extra.sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+      const defaultsOrdered = DEFAULT_SITES.map(s => String(s || '').trim()).filter(Boolean);
+      const result = [];
+      const seen = new Set();
+      [...defaultsOrdered, ...extra].forEach(name => {
+        const k = norm(name);
+        if (!seen.has(k)) {
+          seen.add(k);
+          result.push(name);
+        }
+      });
+      return result;
+    }
+
+    function populateSiteFilters() {
+      const sites = getSiteOptions();
+      const optsHtml = [
+        `<option value="all">全部網站</option>`,
+        ...sites.map(s => `<option value="${esc(s)}">🌐 ${esc(s)}</option>`),
+        `<option value="__none__">未指定網站</option>`
+      ].join('');
+
+      ['list-site-filter', 'finance-site-filter'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value || 'all';
+        el.innerHTML = optsHtml;
+        if (Array.from(el.options).some(o => o.value === prev)) {
+          el.value = prev;
+        } else {
+          el.value = 'all';
+        }
+      });
+    }
+
+    function matchesSiteFilter(t, siteFilter) {
+      if (!siteFilter || siteFilter === 'all') return true;
+      const s = String(t.site_name || '').trim();
+      if (siteFilter === '__none__') return !s;
+      return norm(s) === norm(siteFilter);
+    }
+
+    function closeSiteDropdown() {
+      const dd = document.getElementById('site-dropdown');
+      if (dd) dd.classList.add('hidden');
+    }
+
+    function openSiteDropdown() {
+      closeCompanyDropdown();
+      closeContactDropdown();
+      renderSiteDropdown();
+      document.getElementById('site-dropdown').classList.remove('hidden');
+    }
+
+    function toggleSiteDropdown() {
+      const dd = document.getElementById('site-dropdown');
+      if (dd.classList.contains('hidden')) {
+        document.getElementById('f-site').focus();
+        openSiteDropdown();
+      } else {
+        closeSiteDropdown();
+      }
+    }
+
+    function onSiteInput() {
+      toggleInputClearButtons();
+      renderSiteQuickPills();
+      openSiteDropdown();
+    }
+
+    function clearSiteInput() {
+      document.getElementById('f-site').value = '';
+      toggleInputClearButtons();
+      renderSiteQuickPills();
+      document.getElementById('f-site').focus();
+      openSiteDropdown();
+    }
+
+    function selectSite(name, toggleOffIfSame = false) {
+      const el = document.getElementById('f-site');
+      if (toggleOffIfSame && norm(el.value) === norm(name)) {
+        el.value = '';
+      } else {
+        el.value = name;
+      }
+      toggleInputClearButtons();
+      renderSiteQuickPills();
+      closeSiteDropdown();
+    }
+
+    function renderSiteQuickPills() {
+      const wrap = document.getElementById('site-quick-pills');
+      if (!wrap) return;
+      const cur = norm(document.getElementById('f-site').value);
+      const sites = getSiteOptions();
+      if (sites.length === 0) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = sites.map(s => {
+        const active = cur === norm(s);
+        return `<button type="button" data-site="${esc(s)}" onclick="selectSite(this.dataset.site, true)" class="text-xs px-2.5 py-1 rounded-full border transition ${
+          active
+            ? 'bg-sky-600 text-white border-sky-600 font-medium shadow-sm'
+            : 'bg-white text-slate-600 border-slate-200 hover:border-sky-300 hover:text-sky-700'
+        }">🌐 ${esc(s)}</button>`;
+      }).join('');
+    }
+
+    function renderSiteDropdown() {
+      const dd = document.getElementById('site-dropdown');
+      if (!dd) return;
+      const q = norm(document.getElementById('f-site').value);
+      const sites = getSiteOptions();
+      const filtered = q ? sites.filter(s => norm(s).includes(q)) : sites;
+
+      if (filtered.length === 0) {
+        dd.innerHTML = `
+          <div class="p-3 text-xs text-slate-500 flex items-center justify-between gap-2">
+            <span>儲存任務後會自動記憶此新網站</span>
+            <button type="button" onmousedown="event.preventDefault()" onclick="document.getElementById('f-site').value=''; onSiteInput();" class="text-sky-600 hover:underline shrink-0">看全部</button>
+          </div>`;
+        return;
+      }
+
+      dd.innerHTML = filtered.map(s => {
+        const count = state.tasks.filter(t => norm(t.site_name) === norm(s)).length;
+        return `
+          <button type="button" data-site="${esc(s)}" onmousedown="event.preventDefault()" onclick="selectSite(this.dataset.site)" class="w-full flex items-center justify-between gap-2 px-3 py-2 hover:bg-sky-50/70 transition border-b border-slate-50 last:border-b-0 text-left">
+            <span class="font-medium text-slate-900 truncate">🌐 ${esc(s)}</span>
+            <span class="text-[11px] text-slate-400 shrink-0">${count} 筆任務</span>
+          </button>`;
+      }).join('');
     }
 
     // ================= 初始化與登入 =================
@@ -882,6 +1060,7 @@
         renderAll();
         if (!document.getElementById('task-modal').classList.contains('hidden')) {
           updateContactScopeHint();
+          renderSiteQuickPills();
         }
         if (!document.getElementById('directory-modal').classList.contains('hidden') && !dirEditingId) {
           renderDirectoryModal();
@@ -927,6 +1106,7 @@
 
     function renderAll() {
       lastRenderedDate = getTodayStr();
+      populateSiteFilters();
       renderAlerts();
       renderCalendar();
       renderSidebar();
@@ -1095,7 +1275,6 @@
       syncHideClosedCheckboxes();
       renderCalendar();
       renderSidebar();
-      renderList();
     }
 
     function setCalendarFilter(filter) {
@@ -1181,7 +1360,8 @@
         const badgesHtml = dayEvents.slice(0, 3).map(ev => {
           const t = ev.task;
           const kind = isOrganic(t) ? '自發' : '合作';
-          const tip = `[${kind}] ${ev.label}｜${t.title}${t.company ? `（${t.company}）` : ''}｜${ev.date}｜${t.status}`;
+          const sitePart = t.site_name ? `｜🌐 ${t.site_name}` : '';
+          const tip = `[${kind}] ${ev.label}｜${t.title}${t.company ? `（${t.company}）` : ''}${sitePart}｜${ev.date}｜${t.status}`;
           return `<div title="${esc(tip)}" class="text-[10px] leading-tight px-1 py-0.5 rounded truncate ${ev.badge}">${ev.label} ${esc(t.title)}</div>`;
         }).join('') + (dayEvents.length > 3
           ? `<div title="${esc(dayEvents.slice(3).map(e => `${e.label} ${e.task.title}`).join('\n'))}" class="text-[10px] text-slate-400 px-1">+${dayEvents.length - 3} 筆</div>`
@@ -1213,6 +1393,7 @@
         const t = ev.task;
         const org = isOrganic(t);
         const metaParts = [];
+        if (t.site_name) metaParts.push(`🌐 ${esc(t.site_name)}`);
         if (t.company) metaParts.push(`🏢 ${esc(t.company)}`);
         if (org) metaParts.push('✍️ 自發');
         if (!org && t.is_sponsored) metaParts.push(`💰 NT$ ${Number(t.amount || 0).toLocaleString()}`);
@@ -1261,6 +1442,7 @@
       document.getElementById('preview-title').textContent = t.title || '';
       document.getElementById('preview-badges').innerHTML = `
         <span class="text-xs px-2.5 py-0.5 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100 text-slate-700'}">${esc(t.status || (org ? '企劃中' : '洽談中'))}</span>
+        ${t.site_name ? `<span class="text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium">🌐 ${esc(t.site_name)}</span>` : ''}
         ${org ? `<span class="text-xs px-2 py-0.5 rounded bg-teal-50 text-teal-700 font-medium">✍️ 自發撰寫</span>` : ''}
         ${productBadge}
         ${!org && t.is_sponsored ? `<span class="text-xs px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">💰 業配</span>` : ''}
@@ -1391,8 +1573,16 @@
           </div>
         </div>` : '';
 
+      const siteValueHtml = t.site_name
+        ? `<span class="inline-flex items-center gap-1 font-medium text-sky-700">🌐 ${esc(t.site_name)}</span>`
+        : '<span class="text-slate-400">未指定</span>';
+
       const basicInfoHtml = org ? `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+          <div>
+            <div class="text-xs text-slate-500 mb-0.5">所屬網站 / 平台</div>
+            <div class="break-words">${siteValueHtml}</div>
+          </div>
           <div>
             <div class="text-xs text-slate-500 mb-0.5">品牌 / 廠商</div>
             <div class="font-medium text-slate-900 break-words">${t.company ? esc(t.company) : '<span class="text-slate-400">未填寫</span>'}</div>
@@ -1408,10 +1598,14 @@
         </div>` : `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
           <div>
+            <div class="text-xs text-slate-500 mb-0.5">所屬網站 / 平台</div>
+            <div class="break-words">${siteValueHtml}</div>
+          </div>
+          <div>
             <div class="text-xs text-slate-500 mb-0.5">所屬公司 / 品牌</div>
             <div class="font-medium text-slate-900 break-words">${t.company ? esc(t.company) : '<span class="text-slate-400">未填寫</span>'}</div>
           </div>
-          <div>
+          <div class="sm:col-span-2">
             <div class="text-xs text-slate-500 mb-0.5">聯絡窗口</div>
             <div class="text-slate-800 break-words">${contactRaw ? linkifyText(contactRaw) : '<span class="text-slate-400">未填寫</span>'}</div>
             ${contactBtns}
@@ -1587,10 +1781,12 @@
     }
 
     function toggleInputClearButtons() {
+      const siteEl = document.getElementById('f-site');
       const compEl = document.getElementById('f-company');
       const contEl = document.getElementById('f-contact');
-      document.getElementById('f-company-clear').classList.toggle('hidden', !compEl.value.trim());
-      document.getElementById('f-contact-clear').classList.toggle('hidden', !contEl.value.trim());
+      if (siteEl) document.getElementById('f-site-clear').classList.toggle('hidden', !siteEl.value.trim());
+      if (compEl) document.getElementById('f-company-clear').classList.toggle('hidden', !compEl.value.trim());
+      if (contEl) document.getElementById('f-contact-clear').classList.toggle('hidden', !contEl.value.trim());
     }
 
     function updateContactScopeHint() {
@@ -1627,11 +1823,13 @@
     }
 
     function closeAllDropdowns() {
+      closeSiteDropdown();
       closeCompanyDropdown();
       closeContactDropdown();
     }
 
     function openCompanyDropdown() {
+      closeSiteDropdown();
       closeContactDropdown();
       renderCompanyDropdown();
       document.getElementById('company-dropdown').classList.remove('hidden');
@@ -1707,6 +1905,7 @@
     }
 
     function openContactDropdown() {
+      closeSiteDropdown();
       closeCompanyDropdown();
       renderContactDropdown();
       document.getElementById('contact-dropdown').classList.remove('hidden');
@@ -1824,8 +2023,10 @@
     }
 
     document.addEventListener('click', (e) => {
+      const siteWrap = document.getElementById('site-field-wrap');
       const compWrap = document.getElementById('company-field-wrap');
       const contWrap = document.getElementById('contact-field-wrap');
+      if (siteWrap && !siteWrap.contains(e.target)) closeSiteDropdown();
       if (compWrap && !compWrap.contains(e.target)) closeCompanyDropdown();
       if (contWrap && !contWrap.contains(e.target)) closeContactDropdown();
     });
@@ -2238,7 +2439,11 @@
         closeDirDeleteModal();
       } else if (!document.getElementById('directory-modal').classList.contains('hidden')) {
         closeDirectoryModal();
-      } else if (!document.getElementById('company-dropdown').classList.contains('hidden') || !document.getElementById('contact-dropdown').classList.contains('hidden')) {
+      } else if (
+        !document.getElementById('site-dropdown').classList.contains('hidden') ||
+        !document.getElementById('company-dropdown').classList.contains('hidden') ||
+        !document.getElementById('contact-dropdown').classList.contains('hidden')
+      ) {
         closeAllDropdowns();
       } else if (!document.getElementById('task-modal').classList.contains('hidden')) {
         closeTaskModal();
@@ -2248,8 +2453,6 @@
     });
 
     // ================= 任務清單 =================
-    let listViewMode = 'active'; // 'active'（預設隱藏已結案） | 'closed'（單獨顯示已結案）
-
     function setListViewMode(mode) {
       listViewMode = mode === 'closed' ? 'closed' : 'active';
       const statusEl = document.getElementById('status-filter');
@@ -2336,7 +2539,6 @@
       if (dB === null) return -1;
       const absDiff = Math.abs(dA) - Math.abs(dB);
       if (absDiff !== 0) return absDiff;
-      // 距離相同時，未來／今天優先於過去
       if (dA !== dB) return dB - dA;
       return String(b.created_at || '').localeCompare(String(a.created_at || ''));
     }
@@ -2363,6 +2565,7 @@
     function renderList() {
       updateListModeButtons();
       const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const siteFilter = document.getElementById('list-site-filter')?.value || 'all';
       const source = document.getElementById('source-filter').value;
       const st = listViewMode === 'closed' ? 'all' : document.getElementById('status-filter').value;
       const sortBy = document.getElementById('sort-select').value;
@@ -2378,6 +2581,7 @@
           if (t.status === '已結案') return false;
         }
         if (st !== 'all' && t.status !== st) return false;
+        if (!matchesSiteFilter(t, siteFilter)) return false;
         if (source === 'sponsored' && !(!org && t.is_sponsored)) return false;
         if (source === 'collab_unpaid' && !(!org && !t.is_sponsored)) return false;
         if (source === 'organic' && !org) return false;
@@ -2385,7 +2589,7 @@
         if (unreturnedOnly && !(!org && t.product_type === '借測品' && !t.is_returned)) return false;
         if (!matchesListMonth(t, monthVal, monthBasis)) return false;
         if (q) {
-          const hay = `${t.title || ''} ${t.company || ''} ${t.contact_info || ''} ${t.notes || ''}`.toLowerCase();
+          const hay = `${t.title || ''} ${t.site_name || ''} ${t.company || ''} ${t.contact_info || ''} ${t.notes || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2395,6 +2599,9 @@
       if (summaryEl) {
         const parts = [];
         if (listViewMode === 'closed') parts.push('僅顯示已結案任務');
+        if (siteFilter !== 'all') {
+          parts.push(`網站：${siteFilter === '__none__' ? '未指定網站' : siteFilter}`);
+        }
         if (monthVal) {
           const basisLabels = {
             any: '任一節點（無節點時依建立日）',
@@ -2453,7 +2660,7 @@
       const headerHtml = `
         <div class="hidden lg:flex items-center gap-4 px-4 py-2.5 bg-slate-50/80 border-b border-slate-200 text-xs font-medium text-slate-500">
           <div class="w-[88px] shrink-0 text-center">進度</div>
-          <div class="flex-1 min-w-0">工作內容 / 品牌與備註</div>
+          <div class="flex-1 min-w-0">工作內容 / 網站、品牌與備註</div>
           <div class="w-52 shrink-0 text-right">最新進度日期</div>
           <div class="w-52 shrink-0 text-right">金額 / 屬性</div>
           <div class="w-24 shrink-0 text-right">操作</div>
@@ -2497,14 +2704,17 @@
           ? `<a href="${esc(t.external_link)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-indigo-600 hover:underline text-xs" title="開啟外部連結">🔗</a>` : '';
         const locateBtn = latestEv
           ? `<button type="button" onclick="event.stopPropagation(); locateOnCalendar('${esc(t.id)}')" class="text-slate-500 hover:text-indigo-600 text-xs whitespace-nowrap" title="定位到月曆">📅 定位</button>` : '';
+        const sitePill = t.site_name
+          ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 font-medium whitespace-nowrap">🌐 ${esc(t.site_name)}</span>` : '';
 
         return `
           <div onclick="openPreviewModal('${esc(t.id)}')" class="px-4 py-3 hover:bg-indigo-50/40 cursor-pointer transition flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-4">
             <div class="flex items-start lg:items-center gap-3 lg:gap-4 flex-1 min-w-0">
               <span class="shrink-0 w-[88px] text-center text-xs px-2 py-1 rounded-full font-medium ${STATUS_COLORS[t.status] || 'bg-slate-100'}">${esc(t.status)}</span>
               <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <h4 class="font-bold text-slate-900 text-sm sm:text-[15px] break-words">${esc(t.title)}</h4>
+                  ${sitePill}
                   <span class="text-xs text-slate-500 break-words">${esc(t.company || (org ? '未填寫品牌' : '未填寫公司'))}</span>
                 </div>
                 ${t.notes ? `<p class="text-xs text-slate-500 mt-0.5 truncate">${esc(t.notes)}</p>` : ''}
@@ -2550,9 +2760,11 @@
     function getFilteredFinanceTasks() {
       const m = document.getElementById('finance-month').value;
       const basis = document.getElementById('finance-basis').value;
+      const siteFilter = document.getElementById('finance-site-filter')?.value || 'all';
       const q = (document.getElementById('finance-search')?.value || '').trim().toLowerCase();
       return state.tasks.filter(t => {
         if (isOrganic(t) || !t.is_sponsored) return false;
+        if (!matchesSiteFilter(t, siteFilter)) return false;
         if (m) {
           if (basis === 'payment') {
             if (!(t.expected_payment_date && t.expected_payment_date.startsWith(m))) return false;
@@ -2562,7 +2774,7 @@
           }
         }
         if (q) {
-          const hay = `${t.title || ''} ${t.company || ''}`.toLowerCase();
+          const hay = `${t.title || ''} ${t.company || ''} ${t.site_name || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2572,9 +2784,11 @@
     function getFilteredPurchaseTasks() {
       const m = document.getElementById('finance-month').value;
       const pBasis = document.getElementById('purchase-basis')?.value || 'publish';
+      const siteFilter = document.getElementById('finance-site-filter')?.value || 'all';
       const q = (document.getElementById('finance-search')?.value || '').trim().toLowerCase();
       return state.tasks.filter(t => {
         if (t.product_type !== '自購品') return false;
+        if (!matchesSiteFilter(t, siteFilter)) return false;
         if (m) {
           const createdD = t.created_at ? new Date(t.created_at) : null;
           const fallbackCreated = createdD && !Number.isNaN(createdD.getTime()) ? formatDate(createdD) : '';
@@ -2584,7 +2798,7 @@
           if (!refDate || !refDate.startsWith(m)) return false;
         }
         if (q) {
-          const hay = `${t.title || ''} ${t.company || ''}`.toLowerCase();
+          const hay = `${t.title || ''} ${t.company || ''} ${t.site_name || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -2595,6 +2809,7 @@
       const m = document.getElementById('finance-month').value;
       const basis = document.getElementById('finance-basis').value;
       const pBasis = document.getElementById('purchase-basis')?.value || 'publish';
+      const siteFilter = document.getElementById('finance-site-filter')?.value || 'all';
       const qRaw = (document.getElementById('finance-search')?.value || '').trim();
       const q = qRaw.toLowerCase();
       const list = getFilteredFinanceTasks();
@@ -2611,14 +2826,17 @@
       const pNoteEl = document.getElementById('purchase-basis-note');
       if (pNoteEl) {
         pNoteEl.textContent = pBasis === 'receive'
-          ? '※ 優先依「收貨／企劃日」歸類月份（未填時改採上線日），同樣套用上方關鍵字篩選'
-          : '※ 優先依「上線日」歸類月份（未填時改採收貨／企劃日），同樣套用上方關鍵字篩選';
+          ? '※ 優先依「收貨／企劃日」歸類月份（未填時改採上線日），同樣套用上方網站與關鍵字篩選'
+          : '※ 優先依「上線日」歸類月份（未填時改採收貨／企劃日），同樣套用上方網站與關鍵字篩選';
       }
 
       const countEl = document.getElementById('finance-filter-count');
       if (countEl) {
-        countEl.textContent = qRaw
-          ? `業配 ${list.length} 筆・自購 ${purchaseList.length} 筆（關鍵字：${qRaw}）`
+        const extra = [];
+        if (siteFilter !== 'all') extra.push(siteFilter === '__none__' ? '未指定網站' : siteFilter);
+        if (qRaw) extra.push(`關鍵字：${qRaw}`);
+        countEl.textContent = extra.length > 0
+          ? `業配 ${list.length} 筆・自購 ${purchaseList.length} 筆（${extra.join(' / ')}）`
           : `業配 ${list.length} 筆・自購 ${purchaseList.length} 筆`;
       }
 
@@ -2626,8 +2844,9 @@
       if (basis === 'payment' && m) {
         const missing = state.tasks.filter(t => {
           if (isOrganic(t) || !t.is_sponsored || t.expected_payment_date) return false;
+          if (!matchesSiteFilter(t, siteFilter)) return false;
           if (!q) return true;
-          return `${t.title || ''} ${t.company || ''}`.toLowerCase().includes(q);
+          return `${t.title || ''} ${t.company || ''} ${t.site_name || ''}`.toLowerCase().includes(q);
         }).length;
         if (missing > 0) {
           noteEl.textContent = `※ 目前依「預計入帳日」統計；另有 ${missing} 筆業配尚未設定預計入帳日（點「全部月份」可查看）。`;
@@ -2659,9 +2878,13 @@
       document.getElementById('fin-purchase-total').textContent = `NT$ ${purchaseTotal.toLocaleString()}`;
       document.getElementById('fin-purchase-sub').textContent = `${purchaseList.length} 筆・不計入業配收入`;
 
+      const renderSiteCell = (siteName) => siteName
+        ? `<span class="inline-flex items-center text-xs px-2 py-0.5 rounded bg-sky-50 text-sky-700 font-medium whitespace-nowrap">🌐 ${esc(siteName)}</span>`
+        : '<span class="text-slate-400">-</span>';
+
       const tbody = document.getElementById('finance-table-body');
       if (list.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的業配紀錄</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的業配紀錄</td></tr>`;
       } else {
         tbody.innerHTML = list.map(t => {
           const badge = t.payment_status === '已入帳' ? 'bg-emerald-100 text-emerald-700'
@@ -2672,6 +2895,7 @@
                 <div class="font-medium text-slate-900">${esc(t.title)}</div>
                 <div class="text-xs text-slate-500">${esc(t.company)}</div>
               </td>
+              <td class="px-4 py-3">${renderSiteCell(t.site_name)}</td>
               <td class="px-4 py-3 text-slate-600">${t.publish_date || '-'}</td>
               <td class="px-4 py-3 text-slate-600">${t.expected_payment_date || '-'}</td>
               <td class="px-4 py-3 text-right font-bold">NT$ ${Number(t.amount || 0).toLocaleString()}</td>
@@ -2682,7 +2906,7 @@
 
       const ptbody = document.getElementById('purchase-table-body');
       if (purchaseList.length === 0) {
-        ptbody.innerHTML = `<tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的自購品紀錄</td></tr>`;
+        ptbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">此期間沒有符合條件的自購品紀錄</td></tr>`;
       } else {
         ptbody.innerHTML = purchaseList.map(t => {
           const org = isOrganic(t);
@@ -2693,6 +2917,7 @@
                 <div class="font-medium text-slate-900">${esc(t.title)}</div>
                 <div class="text-xs text-slate-500">${esc(t.company || '未填寫品牌')}</div>
               </td>
+              <td class="px-4 py-3">${renderSiteCell(t.site_name)}</td>
               <td class="px-4 py-3">
                 <span class="text-xs px-2 py-0.5 rounded-full font-medium ${org ? 'bg-teal-50 text-teal-700' : 'bg-slate-100 text-slate-700'}">${org ? '自發撰寫' : '廠商合作'}</span>
               </td>
@@ -2710,12 +2935,14 @@
       const basis = document.getElementById('finance-basis').value;
       const basisLabel = basis === 'payment' ? '依入帳日' : '依上線日';
       const monthLabel = document.getElementById('finance-month').value || '全部';
+      const siteFilter = document.getElementById('finance-site-filter')?.value || 'all';
+      const siteTag = siteFilter !== 'all' ? (siteFilter === '__none__' ? '未指定網站' : siteFilter) : '';
       const qRaw = (document.getElementById('finance-search')?.value || '').trim();
-      const qSafe = qRaw.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 20);
-      const fileTag = qSafe ? `${basisLabel}_${monthLabel}_${qSafe}` : `${basisLabel}_${monthLabel}`;
+      const sanitize = s => s.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 20);
+      const fileTag = [basisLabel, monthLabel, siteTag, qRaw].filter(Boolean).map(sanitize).join('_');
 
       const headers = [
-        '案件類型', '工作內容', '所屬公司', '進度狀態', '產品性質', '借測是否歸還',
+        '案件類型', '所屬網站', '工作內容', '所屬公司', '進度狀態', '產品性質', '借測是否歸還',
         '洽談日期', '收到產品', '初次交稿', '完成/上線日', '產品歸還日',
         '是否業配', '業配金額', '自購花費', '請款狀態', '預計入帳日',
         '聯絡窗口', '外部連結', '注意事項', '建立時間'
@@ -2723,6 +2950,7 @@
       const csvEscape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const rows = list.map(t => [
         isOrganic(t) ? '自發撰寫' : '廠商合作',
+        t.site_name || '',
         t.title, t.company, t.status, t.product_type,
         t.product_type === '借測品' ? (t.is_returned ? '已歸還' : '待歸還') : '',
         t.negotiate_date || '', t.receive_date || '', t.draft_date || '', t.publish_date || '', t.return_date || '',
@@ -2745,18 +2973,21 @@
       const list = getFilteredPurchaseTasks();
       if (list.length === 0) { alert('目前沒有可匯出的自購品資料'); return; }
       const monthLabel = document.getElementById('finance-month').value || '全部';
+      const siteFilter = document.getElementById('finance-site-filter')?.value || 'all';
+      const siteTag = siteFilter !== 'all' ? (siteFilter === '__none__' ? '未指定網站' : siteFilter) : '';
       const qRaw = (document.getElementById('finance-search')?.value || '').trim();
-      const qSafe = qRaw.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 20);
-      const fileTag = qSafe ? `${monthLabel}_${qSafe}` : monthLabel;
+      const sanitize = s => s.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 20);
+      const fileTag = [monthLabel, siteTag, qRaw].filter(Boolean).map(sanitize).join('_');
 
       const headers = [
-        '案件類型', '工作內容', '品牌/廠商', '進度狀態',
+        '案件類型', '所屬網站', '工作內容', '品牌/廠商', '進度狀態',
         '企劃/洽談日', '收到產品', '完稿/初稿日', '完成/上線日',
         '自購花費', '外部連結', '注意事項', '建立時間'
       ];
       const csvEscape = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const rows = list.map(t => [
         isOrganic(t) ? '自發撰寫' : '廠商合作',
+        t.site_name || '',
         t.title, t.company, t.status,
         t.negotiate_date || '', t.receive_date || '', t.draft_date || '', t.publish_date || '',
         t.purchase_cost || 0, t.external_link, t.notes, formatDateTime(t.created_at)
@@ -2775,7 +3006,7 @@
     function exportJSON() {
       const payload = {
         exported_at: new Date().toISOString(),
-        version: 4,
+        version: 5,
         total: state.tasks.length,
         total_contacts: state.contacts.length,
         tasks: state.tasks,
@@ -2800,7 +3031,6 @@
       btnCollab.className = `py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 ${!org ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`;
       btnOrganic.className = `py-2 px-3 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1.5 ${org ? 'bg-white text-teal-700 shadow-sm' : 'text-slate-500 hover:text-slate-800'}`;
 
-      // 切換進度選項並保留對應狀態
       const statusEl = document.getElementById('f-status');
       let curStatus = statusEl.value;
       const statusOpts = org ? STATUS_OPTIONS_ORGANIC : STATUS_OPTIONS_COLLAB;
@@ -2813,7 +3043,6 @@
       statusEl.innerHTML = statusOpts.map(s => `<option value="${s}">${s}</option>`).join('');
       statusEl.value = statusOpts.includes(curStatus) ? curStatus : statusOpts[0];
 
-      // 切換產品性質選項
       const prodEl = document.getElementById('f-product-type');
       let curProd = prodEl.value;
       const prodOpts = org ? PRODUCT_OPTIONS_ORGANIC : PRODUCT_OPTIONS_COLLAB;
@@ -2825,14 +3054,12 @@
       prodEl.innerHTML = prodOpts.map(o => `<option value="${o.value}">${o.label}</option>`).join('');
       prodEl.value = prodOpts.some(o => o.value === curProd) ? curProd : prodOpts[0].value;
 
-      // 顯示 / 隱藏合作專用欄位
       document.getElementById('contact-field-wrap').classList.toggle('hidden', org);
       document.getElementById('sponsored-section').classList.toggle('hidden', org);
       document.getElementById('f-return-date-wrap').classList.toggle('hidden', org);
       document.getElementById('f-publish-date-wrap').classList.toggle('col-span-2', org);
       document.getElementById('f-company-manage-btn').classList.toggle('hidden', org);
 
-      // 調整標籤語意
       document.getElementById('f-company-label').textContent = org ? '品牌 / 廠商（選填）' : '所屬公司 / 品牌';
       const negLabel = document.getElementById('f-negotiate-label');
       negLabel.textContent = org ? '💡 企劃 / 開案日（可讓任務先顯示在月曆上）' : '💬 洽談日期（尚未收到產品時可先填寫）';
@@ -2864,6 +3091,7 @@
       contactShowAll = false;
       state.editingOrig = null;
       document.getElementById('f-id').value = '';
+      document.getElementById('f-site').value = '';
       document.getElementById('delete-btn').classList.add('hidden');
       document.getElementById('modal-title').textContent = '新增任務';
 
@@ -2877,6 +3105,7 @@
         document.getElementById('delete-btn').classList.remove('hidden');
         document.getElementById('f-id').value = t.id;
         document.getElementById('f-title').value = t.title || '';
+        document.getElementById('f-site').value = t.site_name || '';
         document.getElementById('f-company').value = t.company || '';
         const statusEl = document.getElementById('f-status');
         if (!Array.from(statusEl.options).some(o => o.value === t.status) && t.status) {
@@ -2908,6 +3137,7 @@
         setTaskType(type, true);
         document.getElementById('modal-title').textContent = '新增任務（複製建立）';
         document.getElementById('f-title').value = s.title ? `${s.title}（複製）` : '';
+        document.getElementById('f-site').value = s.site_name || '';
         document.getElementById('f-company').value = s.company || '';
         document.getElementById('f-status').value = type === '自發' ? '企劃中' : '洽談中';
         document.getElementById('f-contact').value = type === '自發' ? '' : (s.contact_info || '');
@@ -2931,6 +3161,7 @@
       toggleFinanceFields();
       toggleInputClearButtons();
       updateContactScopeHint();
+      renderSiteQuickPills();
       document.getElementById('task-modal').classList.remove('hidden');
     }
 
@@ -2954,6 +3185,7 @@
 
       const payload = {
         task_type: taskType,
+        site_name: document.getElementById('f-site').value.trim(),
         title: document.getElementById('f-title').value.trim(),
         company: document.getElementById('f-company').value.trim(),
         status: document.getElementById('f-status').value,
